@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "code": "pt",
+    "nativeName": "Português",
+    "englishName": "Portuguese",
+    "dir": "ltr",
+    "title": "Feliz Ano Novo 2027"
+  },
+  "topbar": {
+    "soundOn": "Som ligado",
+    "soundOff": "Mudo",
+    "muteLabel": "Silenciar som",
+    "unmuteLabel": "Ativar som",
+    "selectLanguage": "Idioma",
+    "searchLanguage": "Pesquisar 25 idiomas...",
+    "noResults": "Nenhum idioma",
+    "languagesCount": "25 Idiomas"
+  },
+  "idle": {
+    "eyebrow": "Um Novo Começo",
+    "headline": "FELIZ ANO NOVO",
+    "year": "2027",
+    "subtitle": "Algo especial para todos...",
+    "tapCue": "Toque no foguete para lançar",
+    "rocketAria": "Toque no foguete para lançar os fogos de 2027"
+  },
+  "launching": {
+    "caption": "Olhe para o céu..."
+  },
+  "revealed": {
+    "title": "Feliz Ano Novo 2027!",
+    "chapter": "Um Novo Capítulo, Um Novo Começo ✨",
+    "p1": "Ao darmos as boas-vindas a 2027, vamos deixar para trás as preocupações de ontem e abraçar as possibilidades do amanhã.",
+    "p2": "Que este ano lhe dê coragem para perseguir os seus sonhos, força para superar cada desafio e sabedoria para valorizar até os menores momentos de felicidade.",
+    "p3": "Que você encontre pessoas genuínas, oportunidades inesperadas, dias de paz, memórias inesquecíveis e inúmeros motivos para sorrir.",
+    "p4": "Lembre-se: todo fim é uma chance para um lindo novo começo. Não importa como tenha sido o passado, você sempre tem outra oportunidade para crescer, brilhar e dar significado à vida.",
+    "p5": "Espero que 2027 aproxime você de tudo o que o seu coração deseja. Continue sorrindo, continue acreditando e nunca pare de sonhar.",
+    "toast": "Um brinde aos novos começos, às lindas jornadas e a um ano digno de recordar!",
+    "finale": "FELIZ ANO NOVO 2027! ❤️",
+    "warmWishes": "Com votos sinceros,",
+    "signature": "Harshit Raj",
+    "replay": "Repetir fogos",
+    "whatsapp": "Compartilhar no WhatsApp",
+    "skyTip": "Toque em qualquer lugar do céu para mais fogos.",
+    "shareText": "Feliz Ano Novo 2027! Toque no foguete para uma celebração especial de Harshit Raj:"
+  },
+  "footer": {
+    "madeWithLove": "Feito com amor por Harshit Raj"
+  }
+}

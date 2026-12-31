@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "code": "fr",
+    "nativeName": "Français",
+    "englishName": "French",
+    "dir": "ltr",
+    "title": "Bonne Année 2027"
+  },
+  "topbar": {
+    "soundOn": "Son actif",
+    "soundOff": "Muet",
+    "muteLabel": "Couper le son",
+    "unmuteLabel": "Activer le son",
+    "selectLanguage": "Langue",
+    "searchLanguage": "Rechercher 25 langues...",
+    "noResults": "Aucun résultat",
+    "languagesCount": "25 Langues"
+  },
+  "idle": {
+    "eyebrow": "Un Nouveau Départ",
+    "headline": "BONNE ANNÉE",
+    "year": "2027",
+    "subtitle": "Quelque chose de spécial pour tous...",
+    "tapCue": "Touchez la fusée pour lancer",
+    "rocketAria": "Touchez la fusée pour lancer les feux d'artifice 2027"
+  },
+  "launching": {
+    "caption": "Regardez vers le ciel..."
+  },
+  "revealed": {
+    "title": "Bonne Année 2027 !",
+    "chapter": "Un Nouveau Chapitre, Un Nouveau Départ ✨",
+    "p1": "En accueillant 2027, laissons derrière nous les soucis d'hier et embrassons les possibilités de demain.",
+    "p2": "Que cette année vous donne le courage de poursuivre vos rêves, la force de surmonter chaque défi et la sagesse d'apprécier même les plus petits instants de bonheur.",
+    "p3": "Puissiez-vous rencontrer des personnes sincères, des opportunités inattendues, des jours paisibles, des souvenirs inoubliables et d'innombrables raisons de sourire.",
+    "p4": "Souvenez-vous : chaque fin est la chance d'un beau nouveau départ. Peu importe le passé, vous avez toujours une autre occasion de grandir, de briller et de donner un sens à la vie.",
+    "p5": "J'espère que 2027 vous rapprochera de tout ce que votre cœur désire. Continuez à sourire, continuez à croire et ne cessez jamais de rêver.",
+    "toast": "À nos nouveaux départs, aux beaux voyages et à une année inoubliable !",
+    "finale": "BONNE ANNÉE 2027 ! ❤️",
+    "warmWishes": "Avec mes vœux les plus chaleureux,",
+    "signature": "Harshit Raj",
+    "replay": "Revoir les feux",
+    "whatsapp": "Partager sur WhatsApp",
+    "skyTip": "Touchez le ciel pour lancer d'autres feux d'artifice.",
+    "shareText": "Bonne Année 2027 ! Touchez la fusée pour une célébration spéciale de Harshit Raj :"
+  },
+  "footer": {
+    "madeWithLove": "Fait avec amour par Harshit Raj"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "code": "en",
+    "nativeName": "English",
+    "englishName": "English",
+    "dir": "ltr",
+    "title": "Happy New Year 2027"
+  },
+  "topbar": {
+    "soundOn": "Sound On",
+    "soundOff": "Muted",
+    "muteLabel": "Mute celebration sound",
+    "unmuteLabel": "Unmute celebration sound",
+    "selectLanguage": "Language",
+    "searchLanguage": "Search 25 languages...",
+    "noResults": "No matching language",
+    "languagesCount": "25 Languages"
+  },
+  "idle": {
+    "eyebrow": "A New Beginning",
+    "headline": "HAPPY NEW YEAR",
+    "year": "2027",
+    "subtitle": "Something special for everyone...",
+    "tapCue": "Tap the rocket to launch",
+    "rocketAria": "Tap the rocket to launch New Year 2027 fireworks"
+  },
+  "launching": {
+    "caption": "Look up at the sky..."
+  },
+  "revealed": {
+    "title": "Happy New Year 2027!",
+    "chapter": "A New Chapter, A New Beginning ✨",
+    "p1": "As we welcome 2027, let's leave behind the worries of yesterday and embrace the possibilities of tomorrow.",
+    "p2": "May this year give you the courage to chase your dreams, the strength to overcome every challenge, and the wisdom to appreciate even the smallest moments of happiness.",
+    "p3": "May you find genuine people, unexpected opportunities, peaceful days, unforgettable memories and countless reasons to smile.",
+    "p4": "Remember, every ending is a chance for a beautiful new beginning. No matter what the past has been, you always have another opportunity to grow, shine and make life meaningful.",
+    "p5": "I hope 2027 brings you closer to everything your heart wishes for. Keep smiling, keep believing, and never stop dreaming.",
+    "toast": "Here's to new beginnings, beautiful journeys and a year worth remembering!",
+    "finale": "HAPPY NEW YEAR 2027! ❤️",
+    "warmWishes": "With warm wishes,",
+    "signature": "Harshit Raj",
+    "replay": "Replay Fireworks",
+    "whatsapp": "Share on WhatsApp",
+    "skyTip": "Tap anywhere on the sky for more fireworks.",
+    "shareText": "Happy New Year 2027! Tap the rocket for a special celebration from Harshit Raj:"
+  },
+  "footer": {
+    "madeWithLove": "Made with love by Harshit Raj"
+  }
+}

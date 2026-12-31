@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "code": "zh",
+    "nativeName": "中文（简体）",
+    "englishName": "Chinese",
+    "dir": "ltr",
+    "title": "2027新年快乐"
+  },
+  "topbar": {
+    "soundOn": "音效开",
+    "soundOff": "静音",
+    "muteLabel": "关闭音效",
+    "unmuteLabel": "开启音效",
+    "selectLanguage": "语言",
+    "searchLanguage": "搜索 25 种语言...",
+    "noResults": "未找到语言",
+    "languagesCount": "25 种语言"
+  },
+  "idle": {
+    "eyebrow": "崭新的开始",
+    "headline": "新年快乐",
+    "year": "2027",
+    "subtitle": "献给每个人的特别礼物...",
+    "tapCue": "点击火箭开启庆典",
+    "rocketAria": "点击火箭发射 2027 新年烟花"
+  },
+  "launching": {
+    "caption": "仰望星空..."
+  },
+  "revealed": {
+    "title": "2027 新年快乐！",
+    "chapter": "新篇章，新开始 ✨",
+    "p1": "在迎接2027年之际，让我们放下昨日的烦恼，拥抱明天的无限可能。",
+    "p2": "愿这一年赐予你追逐梦想的勇气、克服一切挑战的力量，以及懂得珍惜哪怕最微小幸福瞬间的智慧。",
+    "p3": "愿你遇见真诚的人、意想不到的机遇、宁静的日子、难忘的回忆，以及数不清微笑的理由。",
+    "p4": "请记住，每一次结束都是一次美好新开始的机会。无论过去如何，你总有另一个机会去成长、发光，并让生命充满意义。",
+    "p5": "希望2027年让你更接近心中所愿的一切。保持微笑，坚定信念，永远不要停止梦想。",
+    "toast": "致新的开始、美好的旅程，以及值得铭记的一年！",
+    "finale": "2027新年快乐！❤️",
+    "warmWishes": "献上诚挚祝福，",
+    "signature": "Harshit Raj",
+    "replay": "重放烟花",
+    "whatsapp": "分享至 WhatsApp",
+    "skyTip": "点击夜空任意位置可继续燃放烟花。",
+    "shareText": "2027 新年快乐！点击火箭查看来自 Harshit Raj 的特别祝福："
+  },
+  "footer": {
+    "madeWithLove": "由 Harshit Raj 用爱制作"
+  }
+}

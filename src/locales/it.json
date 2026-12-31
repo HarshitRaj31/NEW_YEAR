@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "code": "it",
+    "nativeName": "Italiano",
+    "englishName": "Italian",
+    "dir": "ltr",
+    "title": "Buon Anno 2027"
+  },
+  "topbar": {
+    "soundOn": "Audio attivo",
+    "soundOff": "Muto",
+    "muteLabel": "Disattiva audio",
+    "unmuteLabel": "Attiva audio",
+    "selectLanguage": "Lingua",
+    "searchLanguage": "Cerca 25 lingue...",
+    "noResults": "Nessuna lingua",
+    "languagesCount": "25 Lingue"
+  },
+  "idle": {
+    "eyebrow": "Un Nuovo Inizio",
+    "headline": "BUON ANNO",
+    "year": "2027",
+    "subtitle": "Qualcosa di speciale per tutti...",
+    "tapCue": "Tocca il razzo per lanciare",
+    "rocketAria": "Tocca il razzo per lanciare i fuochi del 2027"
+  },
+  "launching": {
+    "caption": "Guarda verso il cielo..."
+  },
+  "revealed": {
+    "title": "Buon Anno 2027!",
+    "chapter": "Un Nuovo Capitolo, Un Nuovo Inizio ✨",
+    "p1": "Accogliendo il 2027, lasciamoci alle spalle le preoccupazioni di ieri e abbracciamo le possibilità di domani.",
+    "p2": "Che quest'anno ti dia il coraggio di inseguire i tuoi sogni, la forza di superare ogni sfida e la saggezza di apprezzare anche i più piccoli momenti di felicità.",
+    "p3": "Che tu possa trovare persone sincere, opportunità inaspettate, giorni sereni, ricordi indimenticabili e innumerevoli motivi per sorridere.",
+    "p4": "Ricorda: ogni fine è l'occasione per un bellissimo nuovo inizio. Non importa come sia stato il passato, hai sempre un'altra opportunità per crescere, brillare e dare senso alla vita.",
+    "p5": "Spero che il 2027 ti avvicini a tutto ciò che il tuo cuore desidera. Continua a sorridere, continua a crederci e non smettere mai di sognare.",
+    "toast": "Ai nuovi inizi, ai viaggi meravigliosi e a un anno da ricordare!",
+    "finale": "BUON ANNO NUOVO 2027! ❤️",
+    "warmWishes": "Con i più cari auguri,",
+    "signature": "Harshit Raj",
+    "replay": "Rivedi i fuochi",
+    "whatsapp": "Condividi su WhatsApp",
+    "skyTip": "Tocca qualsiasi punto del cielo per altri fuochi.",
+    "shareText": "Buon Anno 2027! Tocca il razzo per una celebrazione speciale da Harshit Raj:"
+  },
+  "footer": {
+    "madeWithLove": "Fatto con amore da Harshit Raj"
+  }
+}

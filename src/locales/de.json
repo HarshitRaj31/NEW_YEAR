@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "code": "de",
+    "nativeName": "Deutsch",
+    "englishName": "German",
+    "dir": "ltr",
+    "title": "Frohes Neues Jahr 2027"
+  },
+  "topbar": {
+    "soundOn": "Ton an",
+    "soundOff": "Stumm",
+    "muteLabel": "Ton ausschalten",
+    "unmuteLabel": "Ton einschalten",
+    "selectLanguage": "Sprache",
+    "searchLanguage": "25 Sprachen suchen...",
+    "noResults": "Keine Treffer",
+    "languagesCount": "25 Sprachen"
+  },
+  "idle": {
+    "eyebrow": "Ein Neuer Anfang",
+    "headline": "FROHES NEUES JAHR",
+    "year": "2027",
+    "subtitle": "Etwas Besonderes für alle...",
+    "tapCue": "Tippe auf die Rakete zum Start",
+    "rocketAria": "Tippe auf die Rakete für das Feuerwerk 2027"
+  },
+  "launching": {
+    "caption": "Schau hinauf in den Himmel..."
+  },
+  "revealed": {
+    "title": "Frohes Neues Jahr 2027!",
+    "chapter": "Ein Neues Kapitel, Ein Neuer Anfang ✨",
+    "p1": "Wenn wir 2027 begrüßen, lassen wir die Sorgen von gestern hinter uns und heißen die Möglichkeiten von morgen willkommen.",
+    "p2": "Möge dieses Jahr dir den Mut geben, deine Träume zu verfolgen, die Kraft, jede Herausforderung zu meistern, und die Weisheit, selbst die kleinsten Glücksmomente zu schätzen.",
+    "p3": "Mögest du ehrliche Menschen, unerwartete Chancen, friedliche Tage, unvergessliche Erinnerungen und unzählige Gründe zum Lächeln finden.",
+    "p4": "Denk daran: Jedes Ende ist die Chance für einen wunderschönen Neuanfang. Egal, wie die Vergangenheit war, du hast immer eine weitere Gelegenheit zu wachsen, zu strahlen und dem Leben Sinn zu geben.",
+    "p5": "Ich hoffe, 2027 bringt dich allem näher, was sich dein Herz wünscht. Lächle weiter, glaube weiter und höre niemals auf zu träumen.",
+    "toast": "Auf neue Anfänge, wundervolle Reisen und ein Jahr, das man nie vergisst!",
+    "finale": "FROHES NEUES JAHR 2027! ❤️",
+    "warmWishes": "Mit herzlichen Grüßen,",
+    "signature": "Harshit Raj",
+    "replay": "Feuerwerk wiederholen",
+    "whatsapp": "Auf WhatsApp teilen",
+    "skyTip": "Tippe irgendwo in den Himmel für mehr Feuerwerk.",
+    "shareText": "Frohes Neues Jahr 2027! Tippe auf die Rakete für eine besondere Feier von Harshit Raj:"
+  },
+  "footer": {
+    "madeWithLove": "Mit Liebe gemacht von Harshit Raj"
+  }
+}

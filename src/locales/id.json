@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "code": "id",
+    "nativeName": "Bahasa Indonesia",
+    "englishName": "Indonesian",
+    "dir": "ltr",
+    "title": "Selamat Tahun Baru 2027"
+  },
+  "topbar": {
+    "soundOn": "Suara Aktif",
+    "soundOff": "Bisu",
+    "muteLabel": "Matikan suara",
+    "unmuteLabel": "Aktifkan suara",
+    "selectLanguage": "Bahasa",
+    "searchLanguage": "Cari 25 bahasa...",
+    "noResults": "Tidak ditemukan",
+    "languagesCount": "25 Bahasa"
+  },
+  "idle": {
+    "eyebrow": "Awal yang Baru",
+    "headline": "SELAMAT TAHUN BARU",
+    "year": "2027",
+    "subtitle": "Sesuatu yang istimewa untuk semua...",
+    "tapCue": "Ketuk roket untuk meluncurkan",
+    "rocketAria": "Ketuk roket untuk meluncurkan kembang api 2027"
+  },
+  "launching": {
+    "caption": "Lihatlah ke langit..."
+  },
+  "revealed": {
+    "title": "Selamat Tahun Baru 2027!",
+    "chapter": "Babak Baru, Awal Baru ✨",
+    "p1": "Saat kita menyambut tahun 2027, mari tinggalkan kekhawatiran hari kemarin dan rangkul segala kemungkinan di hari esok.",
+    "p2": "Semoga tahun ini memberimu keberanian untuk mengejar impian, kekuatan untuk melewati setiap tantangan, dan kebijaksanaan untuk menghargai momen kebahagiaan sekecil apa pun.",
+    "p3": "Semoga kamu menemukan orang-orang yang tulus, peluang tak terduga, hari-hari yang damai, kenangan tak terlupakan, dan alasan tak terhitung untuk tersenyum.",
+    "p4": "Ingatlah, setiap akhir adalah kesempatan untuk awal baru yang indah. Apa pun yang telah terjadi di masa lalu, kamu selalu memiliki kesempatan lain untuk tumbuh, bersinar, dan membuat hidup lebih bermakna.",
+    "p5": "Aku berharap 2027 membawamu lebih dekat kepada semua yang diinginkan hatimu. Teruslah tersenyum, teruslah percaya, dan jangan pernah berhenti bermimpi.",
+    "toast": "Untuk awal yang baru, perjalanan yang indah, dan tahun yang layak dikenang!",
+    "finale": "SELAMAT TAHUN BARU 2027! ❤️",
+    "warmWishes": "Dengan salam hangat,",
+    "signature": "Harshit Raj",
+    "replay": "Putar Ulang Kembang Api",
+    "whatsapp": "Bagikan ke WhatsApp",
+    "skyTip": "Ketuk di mana saja di langit untuk kembang api lainnya.",
+    "shareText": "Selamat Tahun Baru 2027! Ketuk roket untuk perayaan spesial dari Harshit Raj:"
+  },
+  "footer": {
+    "madeWithLove": "Dibuat dengan cinta oleh Harshit Raj"
+  }
+}
