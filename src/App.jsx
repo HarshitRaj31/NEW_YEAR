@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { celebrationAudio } from './utils/audio.js';
 import FireworksCanvas from './components/FireworksCanvas.jsx';
 import LanguageSelector from './components/LanguageSelector.jsx';
+import LanguageWelcome from './components/LanguageWelcome.jsx';
 
 const CELEBRATION_PALETTE = [
   '#ffd86b',
@@ -15,6 +16,16 @@ const CELEBRATION_PALETTE = [
   '#58f3c6',
   '#fff6dc',
 ];
+
+function splitTrailingSparkle(text) {
+  const str = String(text || '');
+  if (str.endsWith('✨')) {
+    return { main: str.slice(0, -1).trimEnd(), emoji: '✨' };
+  }
+  return { main: str, emoji: '' };
+}
+
+const REVEAL_EASE = [0.22, 1, 0.36, 1];
 
 const GlowingRocket = memo(function GlowingRocket() {
   return (
@@ -83,8 +94,8 @@ const HorizonSvg = memo(function HorizonSvg() {
 export default function App() {
   const { t, i18n } = useTranslation();
 
-  // 'idle' | 'launching' | 'revealed'
-  const [phase, setPhase] = useState('idle');
+  // 'language' | 'idle' | 'launching' | 'revealed'
+  const [phase, setPhase] = useState('language');
   const [canReplay, setCanReplay] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
 
@@ -143,6 +154,9 @@ export default function App() {
         celebrationAudio.playSparkle();
       },
       onReveal: () => {
+        if (typeof window !== 'undefined' && window.scrollY > 0) {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
         setPhase('revealed');
         fireworksRef.current?.burstConfetti(
           window.innerWidth * 0.26,
@@ -184,7 +198,16 @@ export default function App() {
     [launchCelebration]
   );
 
+  const handleSelectWelcomeLanguage = useCallback(
+    (code) => {
+      i18n.changeLanguage(code);
+      setPhase('idle');
+    },
+    [i18n]
+  );
+
   const handleSkyTap = useCallback((e) => {
+    if (phaseRef.current === 'language') return;
     if (e.target.closest('button, a, .wish-card, .lang-wrap')) return;
     fireworksRef.current?.launchAt(e.clientX, e.clientY, CELEBRATION_PALETTE);
   }, []);
@@ -195,14 +218,19 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       {/* Single unified pooled canvas stays mounted forever so switching languages NEVER interrupts fireworks */}
       <div className="night-sky-bg" aria-hidden="true" />
-      <FireworksCanvas ref={fireworksRef} palette={CELEBRATION_PALETTE} showHorizon />
+      <FireworksCanvas
+        ref={fireworksRef}
+        palette={CELEBRATION_PALETTE}
+        showHorizon
+        ambientEnabled={phase !== 'language'}
+      />
       <HorizonSvg />
 
-      <div className="ny-shell" onClick={handleSkyTap}>
+      <div className={`ny-shell ${phase === 'language' ? 'is-welcome' : ''}`} onClick={handleSkyTap}>
         <header className="ny-topbar">
           <span className="ny-year-mark">
             <Sparkles size={14} aria-hidden="true" />
-            <span>{t('idle.year')}</span>
+            <span>{phase === 'language' ? '2027' : t('idle.year')}</span>
           </span>
 
           <div className="ny-topbar-right">
@@ -211,8 +239,16 @@ export default function App() {
               className={`ny-sound-btn ${soundOn ? 'active' : ''}`}
               onClick={toggleSound}
               aria-pressed={soundOn}
-              aria-label={soundOn ? t('topbar.muteLabel') : t('topbar.unmuteLabel')}
-              title={soundOn ? t('topbar.muteLabel') : t('topbar.unmuteLabel')}
+              aria-label={
+                phase === 'language'
+                  ? t(soundOn ? 'topbar.muteLabel' : 'topbar.unmuteLabel', { lng: 'en' })
+                  : t(soundOn ? 'topbar.muteLabel' : 'topbar.unmuteLabel')
+              }
+              title={
+                phase === 'language'
+                  ? t(soundOn ? 'topbar.muteLabel' : 'topbar.unmuteLabel', { lng: 'en' })
+                  : t(soundOn ? 'topbar.muteLabel' : 'topbar.unmuteLabel')
+              }
             >
               {soundOn ? (
                 <Volume2 size={16} aria-hidden="true" />
@@ -220,16 +256,26 @@ export default function App() {
                 <VolumeX size={16} aria-hidden="true" />
               )}
               <span className="sound-btn-text">
-                {soundOn ? t('topbar.soundOn') : t('topbar.soundOff')}
+                {phase === 'language'
+                  ? t(soundOn ? 'topbar.soundOn' : 'topbar.soundOff', { lng: 'en' })
+                  : t(soundOn ? 'topbar.soundOn' : 'topbar.soundOff')}
               </span>
             </button>
 
-            <LanguageSelector />
+            {phase !== 'language' && <LanguageSelector />}
           </div>
         </header>
 
         <main className="ny-stage">
           <AnimatePresence mode="wait">
+            {phase === 'language' && (
+              <LanguageWelcome
+                key="state-language"
+                currentLang={i18n.language}
+                onSelect={handleSelectWelcomeLanguage}
+              />
+            )}
+
             {phase === 'idle' && (
               <motion.section
                 key="state-idle"
@@ -287,81 +333,129 @@ export default function App() {
               </motion.section>
             )}
 
-            {phase === 'revealed' && (
-              <motion.section
-                key="state-revealed"
-                className="ny-revealed"
-                initial={{ opacity: 0, y: 24, scale: 0.95 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
-                aria-labelledby="revealed-heading"
-              >
-                <h1 id="revealed-heading" className="ny-revealed-title gold-shimmer">
-                  {t('revealed.title')}
-                </h1>
-
-                <article className="wish-card">
-                  <div className="wish-corner tl" aria-hidden="true" />
-                  <div className="wish-corner tr" aria-hidden="true" />
-                  <div className="wish-corner bl" aria-hidden="true" />
-                  <div className="wish-corner br" aria-hidden="true" />
-
-                  <div className="wish-body">
-                    <h2 className="wish-chapter gold-shimmer">{t('revealed.chapter')}</h2>
-                    <p>{t('revealed.p1')}</p>
-                    <p>{t('revealed.p2')}</p>
-                    <p>{t('revealed.p3')}</p>
-                    <p>{t('revealed.p4')}</p>
-                    <p>{t('revealed.p5')}</p>
-                    <p className="wish-toast">{t('revealed.toast')}</p>
-                    <p className="wish-finale">{t('revealed.finale')}</p>
-                  </div>
-
-                  <div className="wish-divider" aria-hidden="true">
-                    <span />
-                    <Sparkles size={14} />
-                    <span />
-                  </div>
-
-                  <footer className="wish-signature">
-                    <span className="sig-warm">{t('revealed.warmWishes')}</span>
-                    <span className="sig-name gold-shimmer" dir="ltr">
-                      {t('revealed.signature')}
-                    </span>
-                  </footer>
-                </article>
-
-                <div className="ny-actions">
-                  <button
-                    type="button"
-                    className="ny-btn-primary"
-                    onClick={handleReplay}
-                    disabled={!canReplay}
+            {phase === 'revealed' && (() => {
+              const chapterParts = splitTrailingSparkle(t('revealed.chapter'));
+              return (
+                <motion.section
+                  key="state-revealed"
+                  className="ny-revealed"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.32, ease: REVEAL_EASE }}
+                  aria-labelledby="revealed-heading"
+                >
+                  <motion.h1
+                    id="revealed-heading"
+                    className="ny-revealed-title gold-shimmer"
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.52, ease: REVEAL_EASE }}
                   >
-                    <RotateCcw size={17} aria-hidden="true" />
-                    <span>{t('revealed.replay')}</span>
-                  </button>
+                    {t('revealed.title')}
+                  </motion.h1>
 
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="ny-btn-whatsapp"
-                    onClick={stopProp}
+                  <motion.article
+                    className="wish-card"
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.56, delay: 0.08, ease: REVEAL_EASE }}
                   >
-                    <MessageCircle size={17} aria-hidden="true" />
-                    <span>{t('revealed.whatsapp')}</span>
-                  </a>
-                </div>
+                    <div className="wish-corner tl" aria-hidden="true" />
+                    <div className="wish-corner tr" aria-hidden="true" />
+                    <div className="wish-corner bl" aria-hidden="true" />
+                    <div className="wish-corner br" aria-hidden="true" />
 
-                <p className="ny-sky-tip">{t('revealed.skyTip')}</p>
-              </motion.section>
-            )}
+                    <motion.div
+                      className="wish-body"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.48, delay: 0.16, ease: REVEAL_EASE }}
+                    >
+                      <h2 className="wish-chapter">
+                        <span className="gold-shimmer">{chapterParts.main}</span>
+                        {chapterParts.emoji && (
+                          <span className="wish-emoji" aria-hidden="true">
+                            {chapterParts.emoji}
+                          </span>
+                        )}
+                      </h2>
+                      <p>{t('revealed.p1')}</p>
+                      <p>{t('revealed.p2')}</p>
+                      <p>{t('revealed.p3')}</p>
+                      <p>{t('revealed.p4')}</p>
+                      <p>{t('revealed.p5')}</p>
+                      <p className="wish-toast">{t('revealed.toast')}</p>
+                      <p className="wish-finale">{t('revealed.finale')}</p>
+                    </motion.div>
+
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.42, delay: 0.24, ease: REVEAL_EASE }}
+                    >
+                      <div className="wish-divider" aria-hidden="true">
+                        <span />
+                        <Sparkles size={14} />
+                        <span />
+                      </div>
+
+                      <footer className="wish-signature">
+                        <span className="sig-warm">{t('revealed.warmWishes')}</span>
+                        <span className="sig-name gold-shimmer" dir="ltr">
+                          {t('revealed.signature')}
+                        </span>
+                      </footer>
+                    </motion.div>
+                  </motion.article>
+
+                  <motion.div
+                    className="ny-actions"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.44, delay: 0.28, ease: REVEAL_EASE }}
+                  >
+                    <button
+                      type="button"
+                      className="ny-btn-primary"
+                      onClick={handleReplay}
+                      disabled={!canReplay}
+                    >
+                      <RotateCcw size={17} aria-hidden="true" />
+                      <span>{t('revealed.replay')}</span>
+                    </button>
+
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ny-btn-whatsapp"
+                      onClick={stopProp}
+                    >
+                      <MessageCircle size={17} aria-hidden="true" />
+                      <span>{t('revealed.whatsapp')}</span>
+                    </a>
+                  </motion.div>
+
+                  <motion.p
+                    className="ny-sky-tip"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.4, delay: 0.34, ease: REVEAL_EASE }}
+                  >
+                    {t('revealed.skyTip')}
+                  </motion.p>
+                </motion.section>
+              );
+            })()}
           </AnimatePresence>
         </main>
 
-        <footer className="ny-footer">{t('footer.madeWithLove')}</footer>
+        <footer className="ny-footer">
+          {phase === 'language'
+            ? t('footer.madeWithLove', { lng: 'en' })
+            : t('footer.madeWithLove')}
+        </footer>
       </div>
     </MotionConfig>
   );

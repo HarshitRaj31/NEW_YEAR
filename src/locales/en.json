@@ -45,6 +45,10 @@
     "shareText": "Happy New Year 2027! Tap the rocket for a special celebration from Harshit Raj:"
   },
   "footer": {
-    "madeWithLove": "Made with love by Harshit Raj"
+    "madeWithLove": "Made with ❤️ by Harshit Raj"
+  },
+  "welcome": {
+    "heading": "A New Year. A New Beginning.",
+    "subtitle": "Choose Your Language"
   }
 }

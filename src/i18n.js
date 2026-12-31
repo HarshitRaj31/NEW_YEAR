@@ -109,6 +109,10 @@ export function applyDocumentDirection(code) {
 
 applyDocumentDirection(i18n.language);
 
+// Preload Hindi & Bengali scripts so native button labels render crisply on the welcome screen
+ensureScriptFont('hi');
+ensureScriptFont('bn');
+
 i18n.on('languageChanged', (code) => {
   applyDocumentDirection(code);
   try {

@@ -107,11 +107,15 @@ function createStarSprite(size = 16) {
  * - Draws a single static starfield frame when `prefers-reduced-motion` is enabled
  */
 const FireworksCanvas = memo(
-  forwardRef(function FireworksCanvas({ palette, showHorizon = true }, ref) {
+  forwardRef(function FireworksCanvas(
+    { palette, showHorizon = true, ambientEnabled = true },
+    ref
+  ) {
     const canvasRef = useRef(null);
     const engineRef = useRef(null);
     const paletteRef = useRef(palette?.length ? palette : DEFAULT_PALETTE);
     const horizonRef = useRef(showHorizon);
+    const ambientRef = useRef(ambientEnabled);
 
     useEffect(() => {
       paletteRef.current = palette?.length ? palette : DEFAULT_PALETTE;
@@ -120,6 +124,10 @@ const FireworksCanvas = memo(
     useEffect(() => {
       horizonRef.current = showHorizon;
     }, [showHorizon]);
+
+    useEffect(() => {
+      ambientRef.current = ambientEnabled;
+    }, [ambientEnabled]);
 
     useImperativeHandle(
       ref,
@@ -902,8 +910,9 @@ const FireworksCanvas = memo(
         }
         ctx.globalAlpha = 1;
 
-        // 2. Gentle sparse ambient firework when idle
+        // 2. Gentle sparse ambient firework when enabled & idle
         if (
+          ambientRef.current &&
           now - lastAmbient > (isMobile ? 4800 : 3800) &&
           activeRockets === 0 &&
           activeParticles < (isMobile ? 16 : 36)
