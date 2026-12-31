@@ -57,10 +57,10 @@
     "suggested": "Suggested",
     "lowHint": "Low Resolution is suggested for smoother performance on this device.",
     "highTitle": "High Quality",
-    "highDesc": "Full resolution, richer bursts & glow effects",
+    "highDesc": "Up to 1.5× scale · max 150 particles",
     "balancedTitle": "Balanced (Default)",
-    "balancedDesc": "Smooth fireworks with balanced effects",
+    "balancedDesc": "0.75× scale · max 80 particles",
     "lowTitle": "Low Resolution",
-    "lowDesc": "0.5× resolution, lighter bursts & best speed"
+    "lowDesc": "0.5× scale · max 38 particles · lightest"
   }
 }

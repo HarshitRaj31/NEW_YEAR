@@ -65,7 +65,7 @@ body {
     linear-gradient(180deg, #070d21 0%, #050814 58%, #03040a 100%);
 }
 
-/* Single unified canvas for stars, fireworks, glitter & confetti */
+/* Single unified canvas for stars, fireworks, glitter & confetti (no size-containment for reliable mobile resize) */
 .fireworks-canvas {
   position: fixed;
   inset: 0;
@@ -73,7 +73,7 @@ body {
   height: 100%;
   z-index: 1;
   pointer-events: none;
-  contain: strict;
+  display: block;
 }
 
 .horizon-layer {
@@ -195,12 +195,9 @@ body {
   background: linear-gradient(180deg, rgba(48, 42, 30, 0.92), rgba(20, 24, 48, 0.95));
 }
 
-/* Crisp static metallic gold gradient (padded + box-decoration-break to prevent Indic matra/ascender clipping) */
+/* Crisp static metallic gold gradient (avoids Android box-decoration-break/negative-margin tile glitches) */
 .gold-shimmer {
-  padding-block: 0.14em;
-  margin-block: -0.14em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+  padding-block: 0.08em;
   background: linear-gradient(
     135deg,
     #c6972e 0%,
@@ -356,13 +353,11 @@ body {
 
 .ny-flame-outer {
   transform-origin: 58px 122px;
-  will-change: transform, opacity;
   animation: flicker 0.2s ease-in-out infinite alternate;
 }
 
 .ny-flame-inner {
   transform-origin: 58px 122px;
-  will-change: transform, opacity;
   animation: flicker 0.14s ease-in-out infinite alternate-reverse;
 }
 
@@ -735,10 +730,15 @@ html[dir="rtl"] .ny-headline { letter-spacing: 0.01em; }
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 /* Searchable Language Selector */
-.lang-wrap { position: relative; }
+.lang-wrap {
+  position: relative;
+  min-width: 0;
+}
 
 .ny-lang-btn {
   display: inline-flex;
@@ -1399,6 +1399,14 @@ html[data-quality="low"] .night-sky-bg {
   background: linear-gradient(180deg, #070d21 0%, #04060e 100%);
 }
 
+html[data-quality="low"] .gold-shimmer {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: #f6de9b;
+  color: #f6de9b;
+}
+
 html[data-quality="low"] .ny-rocket-aura,
 html[data-quality="low"] .ny-pad-glow,
 html[data-quality="low"] .ny-tap-cue::after {
@@ -1413,6 +1421,10 @@ html[data-quality="low"] .ny-flame-inner {
 html[data-quality="low"] .ny-rocket-btn {
   animation: none;
   will-change: auto;
+}
+
+html[data-quality="low"] .ny-rocket-btn:hover {
+  transform: none;
 }
 
 html[data-quality="low"] .wish-card,

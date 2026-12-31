@@ -46,7 +46,6 @@ const GraphicsSettings = memo(function GraphicsSettings({
   const handleSelect = (mode) => {
     onChange(mode);
     setOpen(false);
-    triggerRef.current?.focus();
   };
 
   return (

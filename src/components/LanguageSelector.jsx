@@ -59,7 +59,6 @@ const LanguageSelector = memo(function LanguageSelector() {
     i18n.changeLanguage(code);
     setOpen(false);
     setQuery('');
-    triggerRef.current?.focus();
   };
 
   return (
@@ -89,10 +88,10 @@ const LanguageSelector = memo(function LanguageSelector() {
         {open && (
           <motion.div
             className="ny-lang-popover"
-            initial={{ opacity: 0, y: -8, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.97 }}
-            transition={{ duration: 0.18 }}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16 }}
           >
             <div className="ny-lang-head">
               <div className="ny-lang-search-wrap">

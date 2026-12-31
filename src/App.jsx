@@ -122,6 +122,7 @@ export default function App() {
   const rocketBtnRef = useRef(null);
   const phaseRef = useRef(phase);
   const canReplayRef = useRef(canReplay);
+  const isLaunchingRef = useRef(false);
   const presetRef = useRef(preset);
   phaseRef.current = phase;
   canReplayRef.current = canReplay;
@@ -154,7 +155,8 @@ export default function App() {
   }, []);
 
   const launchCelebration = useCallback((originCoords) => {
-    if (phaseRef.current === 'launching') return;
+    if (isLaunchingRef.current || phaseRef.current === 'launching') return;
+    isLaunchingRef.current = true;
     setPhase('launching');
     setCanReplay(false);
 
@@ -164,12 +166,12 @@ export default function App() {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (prefersReduced) {
+      isLaunchingRef.current = false;
       setPhase('revealed');
       setCanReplay(true);
       return;
     }
 
-    const mobile = window.innerWidth < 640;
     const activePreset = presetRef.current;
     const startX = originCoords?.x ?? window.innerWidth * 0.5;
     const startY = originCoords?.y ?? window.innerHeight * 0.72;
@@ -181,7 +183,7 @@ export default function App() {
         fireworksRef.current?.burstConfetti(
           window.innerWidth * 0.5,
           window.innerHeight * 0.28,
-          mobile ? activePreset.confettiApexMobile : activePreset.confettiApexDesktop,
+          activePreset.confettiApex,
           CELEBRATION_PALETTE
         );
         celebrationAudio.playSparkle();
@@ -194,17 +196,18 @@ export default function App() {
         fireworksRef.current?.burstConfetti(
           window.innerWidth * 0.26,
           window.innerHeight * 0.24,
-          mobile ? activePreset.confettiSideMobile : activePreset.confettiSideDesktop,
+          activePreset.confettiSide,
           CELEBRATION_PALETTE
         );
         fireworksRef.current?.burstConfetti(
           window.innerWidth * 0.74,
           window.innerHeight * 0.24,
-          mobile ? activePreset.confettiSideMobile : activePreset.confettiSideDesktop,
+          activePreset.confettiSide,
           CELEBRATION_PALETTE
         );
       },
       onComplete: () => {
+        isLaunchingRef.current = false;
         setCanReplay(true);
       },
     });
@@ -243,7 +246,7 @@ export default function App() {
   );
 
   const handleSkyTap = useCallback((e) => {
-    if (phaseRef.current === 'language') return;
+    if (phaseRef.current === 'language' || phaseRef.current === 'launching') return;
     if (e.target.closest('button, a, .wish-card, .lang-wrap, .gfx-wrap, .ny-topbar')) return;
     fireworksRef.current?.launchAt(e.clientX, e.clientY, CELEBRATION_PALETTE);
   }, []);
@@ -261,7 +264,7 @@ export default function App() {
         ref={fireworksRef}
         palette={CELEBRATION_PALETTE}
         showHorizon
-        ambientEnabled={phase !== 'language'}
+        ambientEnabled={phase !== 'language' && !lowMode}
         quality={quality}
       />
       <HorizonSvg />

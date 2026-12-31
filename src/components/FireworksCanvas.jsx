@@ -14,13 +14,13 @@ const DEFAULT_PALETTE = [
 
 const PATTERNS = ['chrysanthemum', 'willow', 'ring', 'double', 'heart'];
 
-// Pool pre-allocated for the highest quality mode so switching modes NEVER reallocates arrays
-const POOL_CAPACITY_PARTICLES = 220;
+// Pool pre-allocated at High mode cap so switching modes never reallocates arrays
+const POOL_CAPACITY_PARTICLES = 150;
 const POOL_CAPACITY_ROCKETS = 10;
-const POOL_CAPACITY_SMOKE = 22;
+const POOL_CAPACITY_SMOKE = 18;
 const POOL_CAPACITY_FLASHES = 6;
-const PARTICLE_TRAIL_CAPACITY = 6;
-const ROCKET_TRAIL_CAPACITY = 12;
+const PARTICLE_TRAIL_CAPACITY = 5;
+const ROCKET_TRAIL_CAPACITY = 11;
 
 const KIND_SPARK = 0;
 const KIND_GLITTER = 1;
@@ -94,9 +94,15 @@ function createStarSprite(size = 16) {
 }
 
 /**
- * Single Unified Pooled Canvas Engine with Live Graphics Quality Switching
- * Supports High, Balanced (default), and Low Resolution (0.5 DPR, 42-48 particles,
- * no trails/smoke/flashes/additive blending, fast fillRect drawing).
+ * Single Unified Pooled Canvas Engine (Android-safe)
+ * - No `desynchronized: true` (avoids Android Chrome/WebView tearing & ghost frames)
+ * - CSS owns layout size (`inset: 0; width: 100%; height: 100%`); backing store
+ *   matches `canvas.getBoundingClientRect()` exactly via ResizeObserver + orientationchange
+ * - True adaptive resolution scale & particle limits:
+ *     Low:      0.5x internal scale, max 38 particles, idle rAF pauses completely
+ *     Balanced: 0.75x internal scale, max 80 particles (default)
+ *     High:     up to 1.5x internal scale, max 150 particles
+ * - Single requestAnimationFrame loop, paused when tab hidden or reduced-motion enabled
  */
 const FireworksCanvas = memo(
   forwardRef(function FireworksCanvas(
@@ -120,6 +126,9 @@ const FireworksCanvas = memo(
 
     useEffect(() => {
       ambientRef.current = ambientEnabled;
+      if (ambientEnabled) {
+        engineRef.current?.wake();
+      }
     }, [ambientEnabled]);
 
     useEffect(() => {
@@ -145,8 +154,8 @@ const FireworksCanvas = memo(
             onComplete,
           });
         },
-        launchAt(targetX, targetY, customPalette) {
-          engineRef.current?.spawnRocketTo(targetX, targetY, customPalette, true);
+        launchAt(clientX, clientY, customPalette) {
+          engineRef.current?.launchAtClientPoint(clientX, clientY, customPalette);
         },
         burstConfetti(originX, originY, count, customPalette) {
           engineRef.current?.spawnConfetti(originX, originY, count, customPalette);
@@ -164,8 +173,11 @@ const FireworksCanvas = memo(
     useEffect(() => {
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
+      // Avoid `desynchronized: true` — causes tearing & flicker on Android Chrome/WebView
+      const ctx = canvas.getContext('2d', { alpha: true });
       if (!ctx) return;
+
+      let disposed = false;
 
       const reduceQuery =
         typeof window.matchMedia === 'function'
@@ -174,43 +186,26 @@ const FireworksCanvas = memo(
       let prefersReduced = Boolean(reduceQuery?.matches);
 
       let preset = getPreset(qualityRef.current);
-      let width = document.documentElement.clientWidth || window.innerWidth;
-      let height = window.innerHeight;
+      let width = window.innerWidth || 360;
+      let height = window.innerHeight || 640;
       let isMobile = width < 640;
 
-      const computeDpr = () => {
-        if (preset.fixedDpr !== null) return preset.fixedDpr;
-        return Math.min(window.devicePixelRatio || 1, preset.maxDpr);
+      const computeScale = () => {
+        if (preset.fixedScale !== null) return preset.fixedScale;
+        return Math.min(window.devicePixelRatio || 1, preset.maxScale);
       };
 
-      const computeMaxParticles = () =>
-        isMobile ? preset.maxParticlesMobile : preset.maxParticlesDesktop;
+      let scale = computeScale();
+      let maxParticles = preset.maxParticles;
 
-      let dpr = computeDpr();
-      let maxParticles = computeMaxParticles();
-
-      // Sprite caches (created once and reused across frames)
+      // Lazy sprite caches (never allocates radial gradients in Low mode!)
       const glowCache = new Map();
       const flashCache = new Map();
-      const smokeSprite = createSmokeSprite(48);
-      const starSprite = createStarSprite(16);
-      const heroHaloSprite = createFlashSprite('#ff9e34', 64);
-      const warmupColors = [
-        ...DEFAULT_PALETTE,
-        '#fff6d6',
-        '#ffd1e1',
-        '#fff2f6',
-        '#f5d996',
-        '#d4af37',
-        '#ff7722',
-        '#fff1c2',
-        '#ffe28a',
-        '#ff7b29',
-        '#ffe79c',
-        '#ffffff',
-      ];
+      let smokeSprite = null;
+      let starSprite = null;
+      let heroHaloSprite = null;
 
-      const getGlowSprite = (color) => {
+      const ensureGlowSprite = (color) => {
         let s = glowCache.get(color);
         if (!s) {
           s = createGlowSprite(color, 28, 0.28);
@@ -219,7 +214,7 @@ const FireworksCanvas = memo(
         return s;
       };
 
-      const getFlashSprite = (color) => {
+      const ensureFlashSprite = (color) => {
         let s = flashCache.get(color);
         if (!s) {
           s = createFlashSprite(color, 96);
@@ -228,15 +223,24 @@ const FireworksCanvas = memo(
         return s;
       };
 
-      for (let i = 0; i < warmupColors.length; i++) {
-        getGlowSprite(warmupColors[i]);
-      }
-      getFlashSprite('#fff1c2');
-      for (let i = 0; i < DEFAULT_PALETTE.length; i++) {
-        getFlashSprite(DEFAULT_PALETTE[i]);
-      }
+      const ensureSharedSprites = () => {
+        if (!starSprite) starSprite = createStarSprite(16);
+        if (!smokeSprite) smokeSprite = createSmokeSprite(48);
+        if (!heroHaloSprite) heroHaloSprite = createFlashSprite('#ff9e34', 64);
+      };
 
-      // Pre-allocated fixed object pools
+      const warmupSpritesForMode = () => {
+        if (preset.simpleDraw) return;
+        ensureSharedSprites();
+        for (let i = 0; i < DEFAULT_PALETTE.length; i++) {
+          ensureGlowSprite(DEFAULT_PALETTE[i]);
+          ensureFlashSprite(DEFAULT_PALETTE[i]);
+        }
+        ensureFlashSprite('#fff1c2');
+        ensureGlowSprite('#fff6d6');
+      };
+
+      // Pre-allocated object pools
       const particlePool = Array.from({ length: POOL_CAPACITY_PARTICLES }, () => ({
         active: false,
         kind: KIND_SPARK,
@@ -320,23 +324,48 @@ const FireworksCanvas = memo(
       let activeFlashes = 0;
       let particleCursor = 0;
 
-      // Normalized star positions so resize never makes stars jump
+      // Normalized star coords keep stars steady across resizes & orientation changes
       let stars = [];
       const initStars = () => {
-        const baseCount = Math.min(isMobile ? 42 : 68, Math.max(28, Math.floor(width / 22)));
-        const count = Math.max(18, Math.round(baseCount * preset.starScale));
+        const baseCount = Math.min(isMobile ? 40 : 66, Math.max(24, Math.floor(width / 22)));
+        const count = Math.max(14, Math.round(baseCount * preset.starScale));
         stars = Array.from({ length: count }, () => ({
           nx: Math.random(),
           ny: Math.random() * 0.78,
-          size: 4 + Math.random() * 8.2,
-          alpha: 0.28 + Math.random() * 0.56,
-          speed: 0.012 + Math.random() * 0.02,
+          size: 4 + Math.random() * 8,
+          alpha: 0.3 + Math.random() * 0.55,
+          speed: 0.012 + Math.random() * 0.018,
           phase: Math.random() * TWO_PI,
         }));
       };
 
+      const drawStaticFrame = () => {
+        if (disposed) return;
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.clearRect(0, 0, width, height);
+        if (preset.simpleDraw) {
+          ctx.fillStyle = '#fff3cf';
+          for (let i = 0; i < stars.length; i++) {
+            const s = stars[i];
+            const dot = Math.max(1.5, s.size * 0.28);
+            ctx.globalAlpha = s.alpha * 0.85;
+            ctx.fillRect(s.nx * width, s.ny * height, dot, dot);
+          }
+        } else {
+          ensureSharedSprites();
+          for (let i = 0; i < stars.length; i++) {
+            const s = stars[i];
+            const half = s.size * 0.5;
+            ctx.globalAlpha = s.alpha * 0.85;
+            ctx.drawImage(starSprite, s.nx * width - half, s.ny * height - half, s.size, s.size);
+          }
+        }
+        ctx.globalAlpha = 1;
+      };
+
       const trimPoolsToPreset = () => {
-        maxParticles = computeMaxParticles();
+        maxParticles = preset.maxParticles;
         if (activeParticles > maxParticles) {
           let toDeactivate = activeParticles - maxParticles;
           for (let i = 0; i < particlePool.length && toDeactivate > 0; i++) {
@@ -356,8 +385,7 @@ const FireworksCanvas = memo(
           for (let i = 0; i < flashPool.length; i++) flashPool[i].active = false;
           activeFlashes = 0;
         }
-        // Trim existing particle trails immediately when stepping down to Low mode
-        const trailCap = isMobile ? preset.particleTrailMobile : preset.particleTrailDesktop;
+        const trailCap = preset.particleTrailLen;
         for (let i = 0; i < particlePool.length; i++) {
           const p = particlePool[i];
           if (p.active && p.kind === KIND_SPARK && p.trailMax > trailCap) {
@@ -367,81 +395,101 @@ const FireworksCanvas = memo(
         }
       };
 
-      const drawStaticFrame = () => {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, width, height);
-        for (let i = 0; i < stars.length; i++) {
-          const s = stars[i];
-          const sx = s.nx * width;
-          const sy = s.ny * height;
-          if (preset.simpleDraw) {
-            ctx.globalAlpha = s.alpha * 0.85;
-            ctx.fillStyle = '#fff3cf';
-            const dot = Math.max(1.5, s.size * 0.28);
-            ctx.fillRect(sx, sy, dot, dot);
-          } else {
-            const half = s.size * 0.5;
-            ctx.globalAlpha = s.alpha * 0.85;
-            ctx.drawImage(starSprite, sx - half, sy - half, s.size, s.size);
-          }
+      // Sync backing store directly to CSS layout box (zero distortion, zero bottom gap)
+      const syncCanvasSize = (force = false) => {
+        if (disposed) return;
+        const rect = canvas.getBoundingClientRect();
+        const nextW = Math.max(1, Math.round(rect.width || window.innerWidth));
+        const nextH = Math.max(1, Math.round(rect.height || window.innerHeight));
+        const nextScale = computeScale();
+        const nextBackingW = Math.max(1, Math.round(nextW * nextScale));
+        const nextBackingH = Math.max(1, Math.round(nextH * nextScale));
+
+        if (
+          !force &&
+          canvas.width === nextBackingW &&
+          canvas.height === nextBackingH &&
+          scale === nextScale
+        ) {
+          return;
         }
-        ctx.globalAlpha = 1;
-      };
 
-      const applyCanvasSize = (newWidth, newHeight, forceStars = false) => {
-        const prevWidth = width;
-        const prevHeight = height;
-        width = newWidth;
-        height = newHeight;
+        const prevW = width;
+        const prevH = height;
+        width = nextW;
+        height = nextH;
         isMobile = width < 640;
-        dpr = computeDpr();
-        maxParticles = computeMaxParticles();
+        scale = nextScale;
 
-        canvas.width = Math.max(1, Math.floor(width * dpr));
-        canvas.height = Math.max(1, Math.floor(height * dpr));
-        canvas.style.width = `${width}px`;
-        canvas.style.height = `${height}px`;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        canvas.width = nextBackingW;
+        canvas.height = nextBackingH;
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
         trimPoolsToPreset();
 
         if (
-          forceStars ||
+          force ||
           stars.length === 0 ||
-          Math.abs(newWidth - prevWidth) > 120 ||
-          Math.abs(newHeight - prevHeight) > 180
+          Math.abs(nextW - prevW) > 120 ||
+          Math.abs(nextH - prevH) > 180
         ) {
           initStars();
         }
-        if (prefersReduced) {
+
+        if (prefersReduced || (!running && !hasDynamicWork())) {
           drawStaticFrame();
         }
       };
 
-      const resize = (forceStars = false) => {
-        const newW = document.documentElement.clientWidth || window.innerWidth;
-        const newH = window.innerHeight;
-        if (
-          !forceStars &&
-          canvas.width > 0 &&
-          Math.abs(newW - width) < 2 &&
-          Math.abs(newH - height) < 120
-        ) {
+      const hasDynamicWork = () =>
+        activeRockets > 0 || activeParticles > 0 || activeSmoke > 0 || activeFlashes > 0;
+
+      let frameId = null;
+      let running = false;
+      let lastTime = performance.now();
+      let lastAmbient = lastTime;
+
+      const startLoop = () => {
+        if (disposed || running || prefersReduced || document.hidden) return;
+        // In Low mode, only run rAF when there is actual dynamic work to animate
+        if (preset.ambientInterval === 0 && !preset.starTwinkle && !hasDynamicWork()) {
+          drawStaticFrame();
           return;
         }
-        applyCanvasSize(newW, newH, forceStars);
+        running = true;
+        lastTime = performance.now();
+        frameId = window.requestAnimationFrame(render);
+      };
+
+      const stopLoop = () => {
+        running = false;
+        if (frameId !== null) {
+          window.cancelAnimationFrame(frameId);
+          frameId = null;
+        }
+      };
+
+      const wake = () => {
+        if (disposed || prefersReduced || document.hidden) return;
+        if (!running) {
+          lastAmbient = performance.now();
+          startLoop();
+        }
       };
 
       const applyQuality = (mode) => {
+        if (disposed) return;
         const nextPreset = getPreset(mode);
         if (nextPreset.id === preset.id && canvas.width > 0) return;
         preset = nextPreset;
-        applyCanvasSize(
-          document.documentElement.clientWidth || window.innerWidth,
-          window.innerHeight,
-          true
-        );
+        warmupSpritesForMode();
+        syncCanvasSize(true);
+        if (prefersReduced || (!hasDynamicWork() && preset.ambientInterval === 0 && !preset.starTwinkle)) {
+          stopLoop();
+          drawStaticFrame();
+        } else {
+          wake();
+        }
       };
 
       const acquireParticle = (priority = 1) => {
@@ -482,12 +530,10 @@ const FireworksCanvas = memo(
       };
 
       const acquireSmoke = () => {
-        if (!preset.useSmoke) return null;
-        const smokeCap = isMobile ? preset.maxSmokeMobile : preset.maxSmokeDesktop;
-        if (smokeCap <= 0) return null;
+        if (!preset.useSmoke || preset.maxSmoke <= 0) return null;
         let oldest = null;
         let lowestAlpha = Infinity;
-        for (let i = 0; i < smokeCap; i++) {
+        for (let i = 0; i < preset.maxSmoke; i++) {
           const s = smokePool[i];
           if (!s.active) {
             s.active = true;
@@ -541,13 +587,14 @@ const FireworksCanvas = memo(
       let sequenceTimers = [];
 
       const schedule = (fn, ms, isSequence = false) => {
+        if (disposed) return null;
         const id = window.setTimeout(() => {
           timers.delete(id);
           if (isSequence) {
             const idx = sequenceTimers.indexOf(id);
             if (idx !== -1) sequenceTimers.splice(idx, 1);
           }
-          fn();
+          if (!disposed) fn();
         }, ms);
         timers.add(id);
         if (isSequence) sequenceTimers.push(id);
@@ -577,13 +624,13 @@ const FireworksCanvas = memo(
         sm.vx = (Math.random() - 0.5) * 0.35;
         sm.vy = 0.22 + Math.random() * 0.38;
         sm.r = size;
-        sm.maxR = size * 2.9;
-        sm.alpha = 0.34;
-        sm.decay = 0.011 + Math.random() * 0.005;
+        sm.maxR = size * 2.8;
+        sm.alpha = 0.32;
+        sm.decay = 0.012 + Math.random() * 0.005;
       };
 
       const spawnGlitter = (x, y, count) => {
-        if (count <= 0) return;
+        if (count <= 0 || preset.simpleDraw) return;
         for (let i = 0; i < count; i++) {
           const p = acquireParticle(2);
           if (!p) return;
@@ -599,22 +646,22 @@ const FireworksCanvas = memo(
           p.gravity = 0.01;
           p.drag = 0.992;
           p.color = color;
-          p.sprite = getGlowSprite(color);
+          p.sprite = ensureGlowSprite(color);
           p.wobble = Math.random() * TWO_PI;
           p.wobbleSpeed = 0.14 + Math.random() * 0.06;
           p.flicker = true;
           p.trailMax = 0;
         }
+        wake();
       };
 
       const spawnConfetti = (originX, originY, requestedCount, customPalette) => {
-        if (prefersReduced) return;
+        if (disposed || prefersReduced) return;
         const colors = customPalette?.length ? customPalette : DEFAULT_PALETTE;
         const rawX = originX ?? width * 0.5;
         const x = Math.max(24, Math.min(width - 24, rawX));
         const y = Math.max(36, Math.min(height * 0.65, originY ?? height * 0.32));
-        const defaultCount = isMobile ? preset.confettiApexMobile : preset.confettiApexDesktop;
-        const count = requestedCount ?? defaultCount;
+        const count = requestedCount ?? preset.confettiApex;
         if (count <= 0) return;
         const speedScale = isMobile ? Math.max(0.65, Math.min(0.95, width / 420)) : 1;
 
@@ -622,16 +669,16 @@ const FireworksCanvas = memo(
           const p = acquireParticle(2);
           if (!p) return;
           const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.2;
-          const speed = ((isMobile ? 3.0 : 4.0) + Math.random() * (isMobile ? 5.2 : 7.8)) * speedScale;
+          const speed = ((isMobile ? 2.8 : 4.0) + Math.random() * (isMobile ? 5.0 : 7.2)) * speedScale;
           p.kind = KIND_CONFETTI;
           p.x = Math.max(12, Math.min(width - 12, x + (Math.random() - 0.5) * (isMobile ? 42 : 70)));
           p.y = y + (Math.random() - 0.5) * 24;
           p.vx = Math.cos(angle) * speed;
-          p.vy = Math.sin(angle) * speed - 1.6;
+          p.vy = Math.sin(angle) * speed - 1.4;
           p.gravity = 0.16 + Math.random() * 0.1;
           p.drag = 0.985;
-          p.w = 6 + Math.random() * 5.5;
-          p.h = 3.5 + Math.random() * 4;
+          p.w = 6 + Math.random() * 5;
+          p.h = 3.5 + Math.random() * 3.5;
           p.shape = i % 4 === 0 ? 1 : 0;
           p.color = colors[i % colors.length];
           p.sprite = null;
@@ -640,15 +687,15 @@ const FireworksCanvas = memo(
           p.wobble = Math.random() * TWO_PI;
           p.wobbleSpeed = 0.08 + Math.random() * 0.1;
           p.alpha = 1;
-          p.decay = 0.0055 + Math.random() * 0.004;
+          p.decay = 0.006 + Math.random() * 0.004;
           p.trailMax = 0;
         }
+        wake();
       };
 
       const addSpark = (x, y, angle, speed, size, decay, gravity, color, trailMax, priority) => {
         const p = acquireParticle(priority);
         if (!p) return;
-        const maxT = isMobile ? preset.particleTrailMobile : preset.particleTrailDesktop;
         p.kind = KIND_SPARK;
         p.x = x;
         p.y = y;
@@ -660,9 +707,9 @@ const FireworksCanvas = memo(
         p.gravity = gravity;
         p.drag = 0.974;
         p.color = color;
-        p.sprite = getGlowSprite(color);
+        p.sprite = preset.simpleDraw ? null : ensureGlowSprite(color);
         p.flicker = !preset.simpleDraw && Math.random() > 0.48;
-        p.trailMax = Math.min(maxT, trailMax);
+        p.trailMax = Math.min(preset.particleTrailLen, trailMax);
       };
 
       const explode = (x, y, forcedPattern, loud = false, customPalette, isMega = false) => {
@@ -679,60 +726,58 @@ const FireworksCanvas = memo(
           fl.y = y;
           fl.r = isMega
             ? isMobile
-              ? Math.min(165, width * 0.38)
-              : 270
+              ? Math.min(160, width * 0.36)
+              : 255
             : isMobile
-              ? Math.min(95, width * 0.24)
-              : 150;
-          fl.alpha = isMega ? 0.62 : 0.42;
-          fl.sprite = getFlashSprite(isMega ? '#fff1c2' : colors[0]);
+              ? Math.min(92, width * 0.24)
+              : 145;
+          fl.alpha = isMega ? 0.6 : 0.42;
+          fl.sprite = ensureFlashSprite(isMega ? '#fff1c2' : colors[0]);
         }
 
         if (isMega) {
-          const outerCount = isMobile ? preset.megaOuterMobile : preset.megaOuterDesktop;
-          for (let i = 0; i < outerCount; i++) {
+          for (let i = 0; i < preset.megaOuter; i++) {
             const angle = Math.random() * TWO_PI;
-            const speed = (1.9 + Math.pow(Math.random(), 0.62) * (isMobile ? 4.4 : 6.0)) * spreadScale;
+            const speed = (1.9 + Math.pow(Math.random(), 0.62) * (isMobile ? 4.4 : 5.8)) * spreadScale;
             addSpark(
               x,
               y,
               angle,
               speed,
               2.6 + Math.random() * 1.4,
-              preset.simpleDraw ? 0.013 : 0.0085 + Math.random() * 0.005,
+              preset.simpleDraw ? 0.015 : 0.009 + Math.random() * 0.005,
               0.036,
               DEFAULT_PALETTE[i % DEFAULT_PALETTE.length],
               5,
               2
             );
           }
-          const innerCount = isMobile ? preset.megaInnerMobile : preset.megaInnerDesktop;
-          for (let i = 0; i < innerCount; i++) {
-            const angle = (TWO_PI * i) / innerCount;
+          for (let i = 0; i < preset.megaInner; i++) {
+            const angle = (TWO_PI * i) / preset.megaInner;
             addSpark(
               x,
               y,
               angle,
               (2.7 + Math.random() * 0.35) * spreadScale,
               3.0,
-              preset.simpleDraw ? 0.015 : 0.011,
+              preset.simpleDraw ? 0.017 : 0.0115,
               0.026,
               '#fff6d6',
               4,
               2
             );
           }
-          spawnGlitter(x, y, isMobile ? preset.glitterMobile : preset.glitterDesktop);
+          spawnGlitter(x, y, preset.glitter);
+          wake();
           return;
         }
 
-        const baseCount = isMobile ? preset.burstBaseMobile : preset.burstBaseDesktop;
+        const baseCount = preset.burstBase;
         const prio = loud ? 1 : 0;
 
         if (pattern === 'heart') {
-          const count = isMobile ? preset.heartMobile : preset.heartDesktop;
-          for (let i = 0; i < count; i++) {
-            const t = (TWO_PI * i) / count;
+          for (let i = 0; i < preset.heartCount; i++) {
+            const t = (TWO_PI * i) / preset.heartCount;
             const hx = 16 * Math.pow(Math.sin(t), 3);
             const hy = -(
               13 * Math.cos(t) -
@@ -746,7 +791,7 @@ const FireworksCanvas = memo(
               Math.atan2(hy, hx),
               Math.hypot(hx, hy) * (isMobile ? 0.17 : 0.21) * spreadScale,
               2.6,
-              preset.simpleDraw ? 0.015 : 0.0115,
+              preset.simpleDraw ? 0.016 : 0.012,
               0.018,
               colors[i % colors.length],
               4,
@@ -762,7 +807,7 @@ const FireworksCanvas = memo(
               angle,
               (2.9 + Math.random() * 0.35) * spreadScale,
               2.5,
-              preset.simpleDraw ? 0.015 : 0.0115,
+              preset.simpleDraw ? 0.016 : 0.012,
               0.028,
               colors[i % colors.length],
               4,
@@ -778,7 +823,7 @@ const FireworksCanvas = memo(
               angle,
               (1.4 + Math.random() * 3.2) * spreadScale,
               2.3,
-              preset.simpleDraw ? 0.013 : 0.0085,
+              preset.simpleDraw ? 0.014 : 0.009,
               0.052,
               colors[i % colors.length],
               5,
@@ -796,7 +841,7 @@ const FireworksCanvas = memo(
               angle,
               (3.2 + Math.random() * 1.1) * spreadScale,
               2.6,
-              preset.simpleDraw ? 0.014 : 0.0105,
+              preset.simpleDraw ? 0.015 : 0.011,
               0.036,
               colors[i % colors.length],
               4,
@@ -811,7 +856,7 @@ const FireworksCanvas = memo(
               angle,
               (1.4 + Math.random() * 0.5) * spreadScale,
               2.2,
-              0.014,
+              0.015,
               0.028,
               colors[0],
               3,
@@ -828,7 +873,7 @@ const FireworksCanvas = memo(
               angle,
               speed,
               2.3 + Math.random() * 1.1,
-              preset.simpleDraw ? 0.014 : 0.0105 + Math.random() * 0.005,
+              preset.simpleDraw ? 0.015 : 0.011 + Math.random() * 0.005,
               0.038,
               colors[i % colors.length],
               5,
@@ -836,11 +881,12 @@ const FireworksCanvas = memo(
             );
           }
         }
+        wake();
       };
 
       const spawnRocketTo = (targetX, targetY, customPalette, loud = false, opts = {}) => {
-        if (prefersReduced || (document.hidden && !opts.onExplode)) {
-          opts.onExplode?.();
+        if (disposed || prefersReduced || (document.hidden && !opts.onExplode)) {
+          if (!disposed) opts.onExplode?.();
           return;
         }
         const edgePadX = isMobile ? Math.max(28, width * 0.14) : 56;
@@ -871,7 +917,7 @@ const FireworksCanvas = memo(
         r.targetY = clampedY;
         r.elapsed = 0;
         r.duration = opts.isHero
-          ? Math.max(38, Math.min(56, dist / 9.5))
+          ? Math.max(38, Math.min(54, dist / 9.5))
           : Math.max(22, Math.min(40, dist / 14));
         r.curveOffset = opts.isHero
           ? (Math.random() > 0.5 ? 1 : -1) * (isMobile ? 14 : 24)
@@ -883,9 +929,17 @@ const FireworksCanvas = memo(
         r.isHero = Boolean(opts.isHero);
         r.onExplode = opts.onExplode || null;
         r.angle = -Math.PI / 2;
+
+        wake();
+      };
+
+      const launchAtClientPoint = (clientX, clientY, customPalette) => {
+        const rect = canvas.getBoundingClientRect();
+        spawnRocketTo(clientX - rect.left, clientY - rect.top, customPalette, true);
       };
 
       const runSignatureSequence = ({ startX, startY, onApex, onReveal, onComplete }) => {
+        if (disposed) return;
         if (prefersReduced) {
           onApex?.();
           onReveal?.();
@@ -895,8 +949,9 @@ const FireworksCanvas = memo(
 
         clearSequenceTimers();
 
-        const sx = startX ?? width * 0.5;
-        const sy = startY ?? height * 0.78;
+        const rect = canvas.getBoundingClientRect();
+        const sx = (startX ?? rect.left + width * 0.5) - rect.left;
+        const sy = (startY ?? rect.top + height * 0.78) - rect.top;
         const apexX = width * 0.5;
         const apexY = height * 0.24;
 
@@ -909,12 +964,12 @@ const FireworksCanvas = memo(
             explode(apexX, apexY, 'chrysanthemum', true, DEFAULT_PALETTE, true);
 
             const allSecondary = [
-              [0.2, 0.29, 'double', ['#ffd86b', '#ff5ea8', '#fff4d4'], 280],
-              [0.8, 0.27, 'willow', ['#38d6ff', '#9c7dff', '#ffffff'], 560],
-              [0.33, 0.19, 'ring', ['#ff9b54', '#ffd86b', '#ff5ea8'], 920],
-              [0.67, 0.21, 'heart', ['#ff5ea8', '#ffd1e1', '#fff2f6'], 1280],
-              [0.18, 0.39, 'chrysanthemum', ['#58f3c6', '#38d6ff', '#fff4c9'], 1660],
-              [0.82, 0.37, 'double', ['#ffd86b', '#ff7722', '#fff6dc'], 2020],
+              [0.2, 0.29, 'double', ['#ffd86b', '#ff5ea8', '#fff4d4'], 300],
+              [0.8, 0.27, 'willow', ['#38d6ff', '#9c7dff', '#ffffff'], 620],
+              [0.33, 0.19, 'ring', ['#ff9b54', '#ffd86b', '#ff5ea8'], 960],
+              [0.67, 0.21, 'heart', ['#ff5ea8', '#ffd1e1', '#fff2f6'], 1320],
+              [0.18, 0.39, 'chrysanthemum', ['#58f3c6', '#38d6ff', '#fff4c9'], 1700],
+              [0.82, 0.37, 'double', ['#ffd86b', '#ff7722', '#fff6dc'], 2060],
             ];
             const limit = Math.min(allSecondary.length, preset.secondaryBurstCount);
 
@@ -932,10 +987,11 @@ const FireworksCanvas = memo(
             schedule(
               () => {
                 onReveal?.();
-                const gl = isMobile ? preset.revealGlitterMobile : preset.revealGlitterDesktop;
-                if (gl > 0) spawnGlitter(width * 0.5, height * 0.34, gl);
+                if (preset.revealGlitter > 0) {
+                  spawnGlitter(width * 0.5, height * 0.34, preset.revealGlitter);
+                }
               },
-              680,
+              preset.id === 'low' ? 520 : 680,
               true
             );
 
@@ -943,7 +999,7 @@ const FireworksCanvas = memo(
               () => {
                 onComplete?.();
               },
-              preset.id === 'low' ? 1900 : 2600,
+              preset.id === 'low' ? 1600 : 2500,
               true
             );
           },
@@ -951,13 +1007,13 @@ const FireworksCanvas = memo(
       };
 
       const launchVolley = (count = 4, customPalette) => {
-        if (prefersReduced) return;
+        if (disposed || prefersReduced) return;
         const maxCount = preset.id === 'low' ? Math.min(2, count) : count;
         for (let i = 0; i < maxCount; i++) {
           schedule(() => {
             spawnRocketTo(
-              width * (0.14 + Math.random() * 0.72),
-              height * (0.14 + Math.random() * 0.36),
+              width * (0.16 + Math.random() * 0.68),
+              height * (0.16 + Math.random() * 0.34),
               customPalette,
               true
             );
@@ -966,7 +1022,7 @@ const FireworksCanvas = memo(
       };
 
       const launchGrandFinale = (customPalette) => {
-        if (prefersReduced) return;
+        if (disposed || prefersReduced) return;
         const spots = [
           [0.18, 0.28],
           [0.82, 0.26],
@@ -976,7 +1032,7 @@ const FireworksCanvas = memo(
           [0.24, 0.2],
           [0.76, 0.19],
         ];
-        const limit = preset.id === 'low' ? 3 : spots.length;
+        const limit = preset.id === 'low' ? 2 : spots.length;
         for (let i = 0; i < limit; i++) {
           const [fx, fy] = spots[i];
           schedule(() => {
@@ -987,28 +1043,25 @@ const FireworksCanvas = memo(
 
       engineRef.current = {
         spawnRocketTo,
+        launchAtClientPoint,
         runSignatureSequence,
         spawnConfetti,
         launchVolley,
         launchGrandFinale,
         applyQuality,
+        wake,
       };
 
-      let frameId = null;
-      let running = false;
-      let lastTime = performance.now();
-      let lastAmbient = lastTime;
-
       const render = (now) => {
-        if (!running) return;
+        if (!running || disposed) return;
         const dt = Math.min(2.5, Math.max(0.25, (now - lastTime) / 16.667));
         lastTime = now;
 
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
         ctx.globalCompositeOperation = 'source-over';
         ctx.clearRect(0, 0, width, height);
 
-        // 1. Stars (static crisp dots in Low mode, twinkling sprite in Balanced/High)
+        // 1. Stars
         if (preset.simpleDraw) {
           ctx.fillStyle = '#fff3cf';
           for (let i = 0; i < stars.length; i++) {
@@ -1018,6 +1071,7 @@ const FireworksCanvas = memo(
             ctx.fillRect(s.nx * width, s.ny * height, dot, dot);
           }
         } else {
+          ensureSharedSprites();
           for (let i = 0; i < stars.length; i++) {
             const s = stars[i];
             if (preset.starTwinkle) s.phase += s.speed * dt;
@@ -1029,13 +1083,13 @@ const FireworksCanvas = memo(
         }
         ctx.globalAlpha = 1;
 
-        // 2. Ambient firework
-        const ambientGap = isMobile ? preset.ambientIntervalMobile : preset.ambientIntervalDesktop;
+        // 2. Ambient background firework (disabled completely in Low mode)
         if (
+          preset.ambientInterval > 0 &&
           ambientRef.current &&
-          now - lastAmbient > ambientGap &&
+          now - lastAmbient > preset.ambientInterval &&
           activeRockets === 0 &&
-          activeParticles < (preset.id === 'low' ? 10 : isMobile ? 16 : 36)
+          activeParticles < Math.floor(maxParticles * 0.25)
         ) {
           lastAmbient = now;
           spawnRocketTo(
@@ -1046,14 +1100,15 @@ const FireworksCanvas = memo(
           );
         }
 
-        // 3. Smoke puffs (disabled in Low mode)
+        // 3. Smoke puffs
         if (preset.useSmoke && activeSmoke > 0) {
+          ensureSharedSprites();
           for (let i = 0; i < smokePool.length; i++) {
             const sm = smokePool[i];
             if (!sm.active) continue;
             sm.x += sm.vx * dt;
             sm.y += sm.vy * dt;
-            sm.r = Math.min(sm.maxR, sm.r + 0.32 * dt);
+            sm.r = Math.min(sm.maxR, sm.r + 0.3 * dt);
             sm.alpha -= sm.decay * dt;
             if (sm.alpha <= 0.008) {
               sm.active = false;
@@ -1066,7 +1121,7 @@ const FireworksCanvas = memo(
           }
         }
 
-        // 4. Glow layer (additive in Balanced/High, normal source-over in Low)
+        // 4. Glow layer (normal source-over in Low mode)
         ctx.globalCompositeOperation = preset.useAdditive ? 'lighter' : 'source-over';
 
         if (preset.useFlashes && activeFlashes > 0) {
@@ -1079,9 +1134,9 @@ const FireworksCanvas = memo(
             ctx.drawImage(f.sprite, f.x - f.r, f.y - f.r, d, d);
 
             if (preset.useHorizonReflection && horizonRef.current) {
-              const rw = f.r * 1.15;
-              const rh = 34;
-              ctx.globalAlpha = f.alpha * 0.42;
+              const rw = f.r * 1.1;
+              const rh = 32;
+              ctx.globalAlpha = f.alpha * 0.4;
               ctx.drawImage(f.sprite, f.x - rw * 0.5, wy - rh * 0.2, rw, rh);
             }
 
@@ -1126,21 +1181,21 @@ const FireworksCanvas = memo(
               }
               ctx.globalAlpha = r.isHero ? 0.9 : 0.65;
               ctx.strokeStyle = r.isHero ? '#ff9b3d' : r.color;
-              ctx.lineWidth = r.isHero ? (preset.simpleDraw ? 3.5 : 4.8) : 2.0;
+              ctx.lineWidth = r.isHero ? (preset.simpleDraw ? 3.2 : 4.6) : 2.0;
               ctx.stroke();
             }
 
             if (r.isHero) {
               if (preset.useSmoke) {
                 r.smokeAccum += dt;
-                if (r.smokeAccum >= 1.5) {
+                if (r.smokeAccum >= 1.6) {
                   r.smokeAccum = 0;
                   spawnSmoke(r.x, r.y + 8, isMobile ? 7 : 9);
                 }
               }
               if (preset.useExhaustSparks) {
                 r.sparkAccum += dt;
-                if (r.sparkAccum >= 0.85) {
+                if (r.sparkAccum >= 0.95) {
                   r.sparkAccum = 0;
                   const spCount = isMobile ? 1 : 2;
                   for (let s = 0; s < spCount; s++) {
@@ -1149,9 +1204,9 @@ const FireworksCanvas = memo(
                       r.x + (Math.random() - 0.5) * 5,
                       r.y + 6,
                       Math.PI / 2 + (Math.random() - 0.5) * 0.9,
-                      1.6 + Math.random() * 2.1,
-                      2.4,
-                      0.048,
+                      1.6 + Math.random() * 2.0,
+                      2.3,
+                      0.05,
                       0.08,
                       col,
                       2,
@@ -1162,14 +1217,15 @@ const FireworksCanvas = memo(
               }
 
               if (!preset.simpleDraw) {
-                ctx.globalAlpha = 0.92;
+                ensureSharedSprites();
+                ctx.globalAlpha = 0.9;
                 ctx.drawImage(heroHaloSprite, r.x - 24, r.y - 10, 48, 48);
               }
 
               const rot = r.angle + Math.PI * 0.5;
-              const cos = Math.cos(rot) * dpr;
-              const sin = Math.sin(rot) * dpr;
-              ctx.setTransform(cos, sin, -sin, cos, r.x * dpr, r.y * dpr);
+              const cos = Math.cos(rot) * scale;
+              const sin = Math.sin(rot) * scale;
+              ctx.setTransform(cos, sin, -sin, cos, r.x * scale, r.y * scale);
               ctx.globalAlpha = 1;
               ctx.fillStyle = '#fdf4df';
               ctx.beginPath();
@@ -1187,13 +1243,13 @@ const FireworksCanvas = memo(
               ctx.lineTo(-8, -2);
               ctx.closePath();
               ctx.fill();
-              ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+              ctx.setTransform(scale, 0, 0, scale, 0, 0);
             } else if (preset.simpleDraw) {
               ctx.globalAlpha = 1;
               ctx.fillStyle = '#fff5cf';
               ctx.fillRect(r.x - 2, r.y - 2, 4, 4);
             } else {
-              const sprite = getGlowSprite(r.color);
+              const sprite = ensureGlowSprite(r.color);
               ctx.globalAlpha = 0.95;
               ctx.drawImage(sprite, r.x - 7, r.y - 7, 14, 14);
             }
@@ -1262,7 +1318,7 @@ const FireworksCanvas = memo(
               }
 
               ctx.globalAlpha = a;
-              if (preset.simpleDraw) {
+              if (preset.simpleDraw || !p.sprite) {
                 const sz = p.size * 1.9;
                 const half = sz * 0.5;
                 ctx.fillStyle = p.color;
@@ -1323,12 +1379,12 @@ const FireworksCanvas = memo(
               const sin = Math.sin(p.rotation);
               const wobbleX = Math.cos(p.wobble);
               ctx.setTransform(
-                cos * wobbleX * dpr,
-                sin * wobbleX * dpr,
-                -sin * dpr,
-                cos * dpr,
-                p.x * dpr,
-                p.y * dpr
+                cos * wobbleX * scale,
+                sin * wobbleX * scale,
+                -sin * scale,
+                cos * scale,
+                p.x * scale,
+                p.y * scale
               );
               if (p.shape === 1) {
                 const rr = p.w * 0.45;
@@ -1336,28 +1392,20 @@ const FireworksCanvas = memo(
               } else {
                 ctx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
               }
-              ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+              ctx.setTransform(scale, 0, 0, scale, 0, 0);
             }
           }
         }
 
         ctx.globalAlpha = 1;
-        frameId = window.requestAnimationFrame(render);
-      };
 
-      const startLoop = () => {
-        if (running || prefersReduced || document.hidden) return;
-        running = true;
-        lastTime = performance.now();
-        frameId = window.requestAnimationFrame(render);
-      };
-
-      const stopLoop = () => {
-        running = false;
-        if (frameId !== null) {
-          window.cancelAnimationFrame(frameId);
-          frameId = null;
+        // Auto-sleep rAF in Low mode when all bursts have faded out (0% idle CPU/GPU)
+        if (preset.ambientInterval === 0 && !preset.starTwinkle && !hasDynamicWork()) {
+          stopLoop();
+          return;
         }
+
+        frameId = window.requestAnimationFrame(render);
       };
 
       const onVisibilityChange = () => {
@@ -1372,21 +1420,22 @@ const FireworksCanvas = memo(
       };
 
       let resizeTimer = null;
-      const onResize = () => {
+      const scheduleSync = (force = false, delay = 120) => {
         if (resizeTimer !== null) window.clearTimeout(resizeTimer);
         resizeTimer = window.setTimeout(() => {
           resizeTimer = null;
-          resize(false);
-        }, 150);
+          syncCanvasSize(force);
+        }, delay);
       };
 
-      const onOrientationChange = () => {
-        if (resizeTimer !== null) window.clearTimeout(resizeTimer);
-        resizeTimer = window.setTimeout(() => {
-          resizeTimer = null;
-          resize(true);
-        }, 200);
-      };
+      const onResize = () => scheduleSync(false, 100);
+      const onOrientationChange = () => scheduleSync(true, 180);
+
+      let resizeObserver = null;
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => scheduleSync(false, 60));
+        resizeObserver.observe(canvas);
+      }
 
       const onReduceChange = (e) => {
         prefersReduced = Boolean(e.matches);
@@ -1395,11 +1444,13 @@ const FireworksCanvas = memo(
           clearAllTimers();
           drawStaticFrame();
         } else if (!document.hidden) {
-          startLoop();
+          wake();
         }
       };
 
-      resize(true);
+      warmupSpritesForMode();
+      syncCanvasSize(true);
+
       window.addEventListener('resize', onResize, { passive: true });
       window.addEventListener('orientationchange', onOrientationChange, { passive: true });
       document.addEventListener('visibilitychange', onVisibilityChange);
@@ -1407,16 +1458,18 @@ const FireworksCanvas = memo(
         reduceQuery.addEventListener('change', onReduceChange);
       }
 
-      if (prefersReduced) {
+      if (prefersReduced || (preset.ambientInterval === 0 && !preset.starTwinkle)) {
         drawStaticFrame();
       } else {
         startLoop();
       }
 
       return () => {
+        disposed = true;
         stopLoop();
         clearAllTimers();
         if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+        resizeObserver?.disconnect();
         window.removeEventListener('resize', onResize);
         window.removeEventListener('orientationchange', onOrientationChange);
         document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -1425,6 +1478,9 @@ const FireworksCanvas = memo(
         }
         glowCache.clear();
         flashCache.clear();
+        smokeSprite = null;
+        starSprite = null;
+        heroHaloSprite = null;
         engineRef.current = null;
       };
     }, []);
