@@ -302,13 +302,13 @@ const FireworksCanvas = memo(
       let activeFlashes = 0;
       let particleCursor = 0;
 
-      // Stars pool (repositioned cleanly on resize)
+      // Stars pool (scaled proportionally on resize so stars never jump)
       let stars = [];
       const initStars = () => {
         const count = Math.min(isMobile ? 42 : 68, Math.max(28, Math.floor(width / 22)));
         stars = Array.from({ length: count }, () => ({
-          x: Math.random() * width,
-          y: Math.random() * (height * 0.78),
+          nx: Math.random(),
+          ny: Math.random() * 0.78,
           size: 4 + Math.random() * 8.5,
           alpha: 0.24 + Math.random() * 0.56,
           speed: 0.012 + Math.random() * 0.02,
@@ -316,9 +316,11 @@ const FireworksCanvas = memo(
         }));
       };
 
-      const resize = () => {
-        width = window.innerWidth;
-        height = window.innerHeight;
+      const applyCanvasSize = (newWidth, newHeight, forceStars = false) => {
+        const prevWidth = width;
+        const prevHeight = height;
+        width = newWidth;
+        height = newHeight;
         dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
         isMobile = width < 640;
         maxParticles = isMobile ? MAX_PARTICLES_MOBILE : MAX_PARTICLES_DESKTOP;
@@ -342,10 +344,32 @@ const FireworksCanvas = memo(
           }
         }
 
-        initStars();
+        if (
+          forceStars ||
+          stars.length === 0 ||
+          Math.abs(newWidth - prevWidth) > 120 ||
+          Math.abs(newHeight - prevHeight) > 180
+        ) {
+          initStars();
+        }
         if (prefersReduced) {
           drawStaticFrame();
         }
+      };
+
+      const resize = (forceStars = false) => {
+        const newW = document.documentElement.clientWidth || window.innerWidth;
+        const newH = window.innerHeight;
+        // Ignore minor mobile URL-bar height shifts to prevent canvas clear flicker during scroll
+        if (
+          !forceStars &&
+          canvas.width > 0 &&
+          Math.abs(newW - width) < 2 &&
+          Math.abs(newH - height) < 120
+        ) {
+          return;
+        }
+        applyCanvasSize(newW, newH, forceStars);
       };
 
       const drawStaticFrame = () => {
@@ -354,9 +378,11 @@ const FireworksCanvas = memo(
         ctx.clearRect(0, 0, width, height);
         for (let i = 0; i < stars.length; i++) {
           const s = stars[i];
+          const sx = s.nx * width;
+          const sy = s.ny * height;
           const half = s.size * 0.5;
           ctx.globalAlpha = s.alpha * 0.85;
-          ctx.drawImage(starSprite, s.x - half, s.y - half, s.size, s.size);
+          ctx.drawImage(starSprite, sx - half, sy - half, s.size, s.size);
         }
         ctx.globalAlpha = 1;
       };
@@ -527,18 +553,20 @@ const FireworksCanvas = memo(
       const spawnConfetti = (originX, originY, requestedCount, customPalette) => {
         if (prefersReduced) return;
         const colors = customPalette?.length ? customPalette : DEFAULT_PALETTE;
-        const x = originX ?? width * 0.5;
-        const y = originY ?? height * 0.32;
+        const rawX = originX ?? width * 0.5;
+        const x = Math.max(24, Math.min(width - 24, rawX));
+        const y = Math.max(36, Math.min(height * 0.65, originY ?? height * 0.32));
         const count =
           requestedCount ?? (isMobile ? 14 : 30);
+        const speedScale = isMobile ? Math.max(0.65, Math.min(0.95, width / 420)) : 1;
 
         for (let i = 0; i < count; i++) {
           const p = acquireParticle(2);
           if (!p) return;
-          const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.25;
-          const speed = (isMobile ? 3.2 : 4.0) + Math.random() * (isMobile ? 5.8 : 7.8);
+          const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.2;
+          const speed = ((isMobile ? 3.0 : 4.0) + Math.random() * (isMobile ? 5.2 : 7.8)) * speedScale;
           p.kind = KIND_CONFETTI;
-          p.x = x + (Math.random() - 0.5) * 70;
+          p.x = Math.max(12, Math.min(width - 12, x + (Math.random() - 0.5) * (isMobile ? 42 : 70)));
           p.y = y + (Math.random() - 0.5) * 24;
           p.vx = Math.cos(angle) * speed;
           p.vy = Math.sin(angle) * speed - 1.6;
@@ -582,6 +610,8 @@ const FireworksCanvas = memo(
         const colors = customPalette?.length ? customPalette : paletteRef.current;
         const pattern =
           forcedPattern || PATTERNS[Math.floor(Math.random() * (PATTERNS.length - 1))];
+        // Scale burst velocity smoothly on narrow mobile screens so explosions stay fully visible
+        const spreadScale = isMobile ? Math.max(0.62, Math.min(0.92, width / 440)) : 1;
 
         celebrationAudio.playPop(isMega ? 1.0 : loud ? 0.85 : 0.45);
 
@@ -589,7 +619,13 @@ const FireworksCanvas = memo(
         if (fl) {
           fl.x = x;
           fl.y = y;
-          fl.r = isMega ? (isMobile ? 165 : 270) : isMobile ? 95 : 150;
+          fl.r = isMega
+            ? isMobile
+              ? Math.min(165, width * 0.38)
+              : 270
+            : isMobile
+              ? Math.min(95, width * 0.24)
+              : 150;
           fl.alpha = isMega ? 0.62 : 0.42;
           fl.sprite = getFlashSprite(isMega ? '#fff1c2' : colors[0]);
         }
@@ -598,7 +634,7 @@ const FireworksCanvas = memo(
           const outerCount = isMobile ? 26 : 64;
           for (let i = 0; i < outerCount; i++) {
             const angle = Math.random() * TWO_PI;
-            const speed = 1.9 + Math.pow(Math.random(), 0.62) * (isMobile ? 4.8 : 6.0);
+            const speed = (1.9 + Math.pow(Math.random(), 0.62) * (isMobile ? 4.4 : 6.0)) * spreadScale;
             addSpark(
               x,
               y,
@@ -615,7 +651,18 @@ const FireworksCanvas = memo(
           const innerCount = isMobile ? 10 : 20;
           for (let i = 0; i < innerCount; i++) {
             const angle = (TWO_PI * i) / innerCount;
-            addSpark(x, y, angle, 2.7 + Math.random() * 0.35, 3.0, 0.011, 0.026, '#fff6d6', 4, 2);
+            addSpark(
+              x,
+              y,
+              angle,
+              (2.7 + Math.random() * 0.35) * spreadScale,
+              3.0,
+              0.011,
+              0.026,
+              '#fff6d6',
+              4,
+              2
+            );
           }
           spawnGlitter(x, y, isMobile ? 8 : 16);
           return;
@@ -639,7 +686,7 @@ const FireworksCanvas = memo(
               x,
               y,
               Math.atan2(hy, hx),
-              Math.hypot(hx, hy) * (isMobile ? 0.17 : 0.21),
+              Math.hypot(hx, hy) * (isMobile ? 0.17 : 0.21) * spreadScale,
               2.6,
               0.0115,
               0.018,
@@ -655,7 +702,7 @@ const FireworksCanvas = memo(
               x,
               y,
               angle,
-              2.9 + Math.random() * 0.35,
+              (2.9 + Math.random() * 0.35) * spreadScale,
               2.5,
               0.0115,
               0.028,
@@ -671,7 +718,7 @@ const FireworksCanvas = memo(
               x,
               y,
               angle,
-              1.4 + Math.random() * 3.2,
+              (1.4 + Math.random() * 3.2) * spreadScale,
               2.3,
               0.0085,
               0.052,
@@ -689,7 +736,7 @@ const FireworksCanvas = memo(
               x,
               y,
               angle,
-              3.2 + Math.random() * 1.1,
+              (3.2 + Math.random() * 1.1) * spreadScale,
               2.6,
               0.0105,
               0.036,
@@ -704,7 +751,7 @@ const FireworksCanvas = memo(
               x,
               y,
               angle,
-              1.4 + Math.random() * 0.5,
+              (1.4 + Math.random() * 0.5) * spreadScale,
               2.2,
               0.013,
               0.028,
@@ -716,7 +763,7 @@ const FireworksCanvas = memo(
         } else {
           for (let i = 0; i < baseCount; i++) {
             const angle = Math.random() * TWO_PI;
-            const speed = 1.5 + Math.pow(Math.random(), 0.66) * 4.0;
+            const speed = (1.5 + Math.pow(Math.random(), 0.66) * 4.0) * spreadScale;
             addSpark(
               x,
               y,
@@ -738,16 +785,22 @@ const FireworksCanvas = memo(
           opts.onExplode?.();
           return;
         }
+        const edgePadX = isMobile ? Math.max(28, width * 0.14) : 56;
+        const clampedX = Math.max(edgePadX, Math.min(width - edgePadX, targetX));
+        const clampedY = Math.max(
+          Math.max(48, height * 0.14),
+          Math.min(height * (height < 520 ? 0.52 : 0.58), targetY)
+        );
         const r = acquireRocket();
         if (!r) {
           if (opts.onExplode) opts.onExplode();
-          else explode(targetX, targetY, opts.pattern, loud, customPalette, false);
+          else explode(clampedX, clampedY, opts.pattern, loud, customPalette, false);
           return;
         }
-        const startX = opts.startX ?? targetX + (Math.random() - 0.5) * 90;
+        const rawStartX = opts.startX ?? clampedX + (Math.random() - 0.5) * (isMobile ? 48 : 90);
+        const startX = Math.max(20, Math.min(width - 20, rawStartX));
         const startY = opts.startY ?? height + 10;
-        const clampedY = Math.max(height * 0.1, Math.min(height * 0.58, targetY));
-        const dist = Math.max(140, Math.abs(startY - clampedY));
+        const dist = Math.max(120, Math.abs(startY - clampedY));
         const colors = customPalette?.length ? customPalette : paletteRef.current;
 
         celebrationAudio.playLaunch();
@@ -756,17 +809,15 @@ const FireworksCanvas = memo(
         r.y = startY;
         r.startX = startX;
         r.startY = startY;
-        r.targetX = targetX;
+        r.targetX = clampedX;
         r.targetY = clampedY;
         r.elapsed = 0;
         r.duration = opts.isHero
-          ? Math.max(44, Math.min(58, dist / 9.5))
+          ? Math.max(38, Math.min(56, dist / 9.5))
           : Math.max(22, Math.min(40, dist / 14));
         r.curveOffset = opts.isHero
-          ? Math.random() > 0.5
-            ? 24
-            : -24
-          : (Math.random() - 0.5) * 24;
+          ? (Math.random() > 0.5 ? 1 : -1) * (isMobile ? 14 : 24)
+          : (Math.random() - 0.5) * (isMobile ? 16 : 24);
         r.color = opts.isHero ? '#ffcb57' : colors[0];
         r.customPalette = customPalette || null;
         r.pattern = opts.pattern || null;
@@ -899,14 +950,14 @@ const FireworksCanvas = memo(
         ctx.globalCompositeOperation = 'source-over';
         ctx.clearRect(0, 0, width, height);
 
-        // 1. Twinkling stars (single pre-rendered sprite, zero rgba string allocations)
+        // 1. Twinkling stars (single pre-rendered sprite, normalized coords never jump on resize)
         for (let i = 0; i < stars.length; i++) {
           const s = stars[i];
           s.phase += s.speed * dt;
           const a = s.alpha * (0.55 + Math.sin(s.phase) * 0.45);
           const half = s.size * 0.5;
           ctx.globalAlpha = a;
-          ctx.drawImage(starSprite, s.x - half, s.y - half, s.size, s.size);
+          ctx.drawImage(starSprite, s.nx * width - half, s.ny * height - half, s.size, s.size);
         }
         ctx.globalAlpha = 1;
 
@@ -1238,8 +1289,16 @@ const FireworksCanvas = memo(
         if (resizeTimer !== null) window.clearTimeout(resizeTimer);
         resizeTimer = window.setTimeout(() => {
           resizeTimer = null;
-          resize();
+          resize(false);
         }, 150);
+      };
+
+      const onOrientationChange = () => {
+        if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(() => {
+          resizeTimer = null;
+          resize(true);
+        }, 200);
       };
 
       const onReduceChange = (e) => {
@@ -1253,8 +1312,9 @@ const FireworksCanvas = memo(
         }
       };
 
-      resize();
+      resize(true);
       window.addEventListener('resize', onResize, { passive: true });
+      window.addEventListener('orientationchange', onOrientationChange, { passive: true });
       document.addEventListener('visibilitychange', onVisibilityChange);
       if (reduceQuery?.addEventListener) {
         reduceQuery.addEventListener('change', onReduceChange);
@@ -1271,6 +1331,7 @@ const FireworksCanvas = memo(
         clearAllTimers();
         if (resizeTimer !== null) window.clearTimeout(resizeTimer);
         window.removeEventListener('resize', onResize);
+        window.removeEventListener('orientationchange', onOrientationChange);
         document.removeEventListener('visibilitychange', onVisibilityChange);
         if (reduceQuery?.removeEventListener) {
           reduceQuery.removeEventListener('change', onReduceChange);

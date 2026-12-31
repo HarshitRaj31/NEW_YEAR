@@ -116,7 +116,11 @@ export default function App() {
     e.stopPropagation();
     setSoundOn((prev) => {
       const next = !prev;
-      celebrationAudio.setEnabled(next);
+      try {
+        celebrationAudio.setEnabled(next);
+      } catch {
+        // Ignore restricted audio context errors on older mobile WebViews
+      }
       return next;
     });
   }, []);
@@ -201,6 +205,9 @@ export default function App() {
   const handleSelectWelcomeLanguage = useCallback(
     (code) => {
       i18n.changeLanguage(code);
+      if (typeof window !== 'undefined' && window.scrollY > 0) {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
       setPhase('idle');
     },
     [i18n]
@@ -208,7 +215,7 @@ export default function App() {
 
   const handleSkyTap = useCallback((e) => {
     if (phaseRef.current === 'language') return;
-    if (e.target.closest('button, a, .wish-card, .lang-wrap')) return;
+    if (e.target.closest('button, a, .wish-card, .lang-wrap, .ny-topbar')) return;
     fireworksRef.current?.launchAt(e.clientX, e.clientY, CELEBRATION_PALETTE);
   }, []);
 

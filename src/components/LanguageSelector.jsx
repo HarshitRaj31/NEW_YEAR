@@ -39,13 +39,19 @@ const LanguageSelector = memo(function LanguageSelector() {
         triggerRef.current?.focus();
       }
     };
-    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('pointerdown', onOutside);
     document.addEventListener('keydown', onEsc);
-    const id = window.setTimeout(() => searchRef.current?.focus(), 60);
+    const hasFinePointer =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(pointer: fine)').matches;
+    const id = hasFinePointer
+      ? window.setTimeout(() => searchRef.current?.focus(), 60)
+      : null;
     return () => {
-      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('pointerdown', onOutside);
       document.removeEventListener('keydown', onEsc);
-      window.clearTimeout(id);
+      if (id !== null) window.clearTimeout(id);
     };
   }, [open]);
 
