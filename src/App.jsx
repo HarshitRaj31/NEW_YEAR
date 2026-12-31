@@ -1,11 +1,20 @@
-import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { MessageCircle, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { celebrationAudio } from './utils/audio.js';
+import {
+  DEFAULT_QUALITY,
+  applyDocumentQuality,
+  detectSuggestedQuality,
+  getPreset,
+  loadSavedQuality,
+  saveQuality,
+} from './utils/graphicsQuality.js';
 import FireworksCanvas from './components/FireworksCanvas.jsx';
 import LanguageSelector from './components/LanguageSelector.jsx';
 import LanguageWelcome from './components/LanguageWelcome.jsx';
+import GraphicsSettings from './components/GraphicsSettings.jsx';
 
 const CELEBRATION_PALETTE = [
   '#ffd86b',
@@ -99,12 +108,31 @@ export default function App() {
   const [canReplay, setCanReplay] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
 
+  const initialSavedQuality = useMemo(() => loadSavedQuality(), []);
+  const hardwareSuggestion = useMemo(() => detectSuggestedQuality(), []);
+  const [quality, setQuality] = useState(() => initialSavedQuality || DEFAULT_QUALITY);
+  const [hasSavedQuality, setHasSavedQuality] = useState(() => Boolean(initialSavedQuality));
+  const preset = useMemo(() => getPreset(quality), [quality]);
+
+  useEffect(() => {
+    applyDocumentQuality(quality);
+  }, [quality]);
+
   const fireworksRef = useRef(null);
   const rocketBtnRef = useRef(null);
   const phaseRef = useRef(phase);
   const canReplayRef = useRef(canReplay);
+  const presetRef = useRef(preset);
   phaseRef.current = phase;
   canReplayRef.current = canReplay;
+  presetRef.current = preset;
+
+  const handleQualityChange = useCallback((nextMode) => {
+    setQuality(nextMode);
+    setHasSavedQuality(true);
+    saveQuality(nextMode);
+    applyDocumentQuality(nextMode);
+  }, []);
 
   const whatsappUrl = useMemo(() => {
     const siteUrl = typeof window !== 'undefined' ? window.location.origin : '';
@@ -142,6 +170,7 @@ export default function App() {
     }
 
     const mobile = window.innerWidth < 640;
+    const activePreset = presetRef.current;
     const startX = originCoords?.x ?? window.innerWidth * 0.5;
     const startY = originCoords?.y ?? window.innerHeight * 0.72;
 
@@ -152,7 +181,7 @@ export default function App() {
         fireworksRef.current?.burstConfetti(
           window.innerWidth * 0.5,
           window.innerHeight * 0.28,
-          mobile ? 14 : 30,
+          mobile ? activePreset.confettiApexMobile : activePreset.confettiApexDesktop,
           CELEBRATION_PALETTE
         );
         celebrationAudio.playSparkle();
@@ -165,13 +194,13 @@ export default function App() {
         fireworksRef.current?.burstConfetti(
           window.innerWidth * 0.26,
           window.innerHeight * 0.24,
-          mobile ? 6 : 12,
+          mobile ? activePreset.confettiSideMobile : activePreset.confettiSideDesktop,
           CELEBRATION_PALETTE
         );
         fireworksRef.current?.burstConfetti(
           window.innerWidth * 0.74,
           window.innerHeight * 0.24,
-          mobile ? 6 : 12,
+          mobile ? activePreset.confettiSideMobile : activePreset.confettiSideDesktop,
           CELEBRATION_PALETTE
         );
       },
@@ -215,21 +244,25 @@ export default function App() {
 
   const handleSkyTap = useCallback((e) => {
     if (phaseRef.current === 'language') return;
-    if (e.target.closest('button, a, .wish-card, .lang-wrap, .ny-topbar')) return;
+    if (e.target.closest('button, a, .wish-card, .lang-wrap, .gfx-wrap, .ny-topbar')) return;
     fireworksRef.current?.launchAt(e.clientX, e.clientY, CELEBRATION_PALETTE);
   }, []);
 
   const stopProp = useCallback((e) => e.stopPropagation(), []);
 
+  const durScale = preset.revealDurationScale;
+  const lowMode = quality === 'low';
+
   return (
     <MotionConfig reducedMotion="user">
-      {/* Single unified pooled canvas stays mounted forever so switching languages NEVER interrupts fireworks */}
+      {/* Single unified pooled canvas stays mounted forever so switching languages OR quality NEVER loses state */}
       <div className="night-sky-bg" aria-hidden="true" />
       <FireworksCanvas
         ref={fireworksRef}
         palette={CELEBRATION_PALETTE}
         showHorizon
         ambientEnabled={phase !== 'language'}
+        quality={quality}
       />
       <HorizonSvg />
 
@@ -268,6 +301,14 @@ export default function App() {
                   : t(soundOn ? 'topbar.soundOn' : 'topbar.soundOff')}
               </span>
             </button>
+
+            <GraphicsSettings
+              quality={quality}
+              onChange={handleQualityChange}
+              suggestedQuality={hardwareSuggestion.suggested}
+              hasSavedPreference={hasSavedQuality}
+              lngOverride={phase === 'language' ? 'en' : null}
+            />
 
             {phase !== 'language' && <LanguageSelector />}
           </div>
@@ -349,24 +390,28 @@ export default function App() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.32, ease: REVEAL_EASE }}
+                  transition={{ duration: 0.32 * durScale, ease: REVEAL_EASE }}
                   aria-labelledby="revealed-heading"
                 >
                   <motion.h1
                     id="revealed-heading"
                     className="ny-revealed-title gold-shimmer"
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.52, ease: REVEAL_EASE }}
+                    initial={lowMode ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                    animate={lowMode ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                    transition={{ duration: 0.52 * durScale, ease: REVEAL_EASE }}
                   >
                     {t('revealed.title')}
                   </motion.h1>
 
                   <motion.article
                     className="wish-card"
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.56, delay: 0.08, ease: REVEAL_EASE }}
+                    initial={lowMode ? { opacity: 0 } : { opacity: 0, y: 16 }}
+                    animate={lowMode ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.56 * durScale,
+                      delay: lowMode ? 0 : 0.08 * durScale,
+                      ease: REVEAL_EASE,
+                    }}
                   >
                     <div className="wish-corner tl" aria-hidden="true" />
                     <div className="wish-corner tr" aria-hidden="true" />
@@ -375,9 +420,13 @@ export default function App() {
 
                     <motion.div
                       className="wish-body"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.48, delay: 0.16, ease: REVEAL_EASE }}
+                      initial={lowMode ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                      animate={lowMode ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.48 * durScale,
+                        delay: lowMode ? 0 : 0.16 * durScale,
+                        ease: REVEAL_EASE,
+                      }}
                     >
                       <h2 className="wish-chapter">
                         <span className="gold-shimmer">{chapterParts.main}</span>
@@ -399,7 +448,11 @@ export default function App() {
                     <motion.div
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
-                      transition={{ duration: 0.42, delay: 0.24, ease: REVEAL_EASE }}
+                      transition={{
+                        duration: 0.42 * durScale,
+                        delay: lowMode ? 0 : 0.24 * durScale,
+                        ease: REVEAL_EASE,
+                      }}
                     >
                       <div className="wish-divider" aria-hidden="true">
                         <span />
@@ -418,9 +471,13 @@ export default function App() {
 
                   <motion.div
                     className="ny-actions"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.44, delay: 0.28, ease: REVEAL_EASE }}
+                    initial={lowMode ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                    animate={lowMode ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.44 * durScale,
+                      delay: lowMode ? 0 : 0.28 * durScale,
+                      ease: REVEAL_EASE,
+                    }}
                   >
                     <button
                       type="button"
@@ -448,7 +505,11 @@ export default function App() {
                     className="ny-sky-tip"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    transition={{ duration: 0.4, delay: 0.34, ease: REVEAL_EASE }}
+                    transition={{
+                      duration: 0.4 * durScale,
+                      delay: lowMode ? 0 : 0.34 * durScale,
+                      ease: REVEAL_EASE,
+                    }}
                   >
                     {t('revealed.skyTip')}
                   </motion.p>

@@ -1075,15 +1075,29 @@ html[dir="rtl"] .ny-headline { letter-spacing: 0.01em; }
 
 @media (max-width: 360px) {
   .ny-year-mark {
-    font-size: 0.85rem;
-    letter-spacing: 0.14em;
-    gap: 5px;
+    font-size: 0.82rem;
+    letter-spacing: 0.1em;
+    gap: 4px;
   }
   .ny-topbar-right {
-    gap: 6px;
+    gap: 5px;
+  }
+  .ny-sound-btn,
+  .ny-gfx-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+  .ny-lang-btn {
+    min-height: 36px;
+    padding-inline: 8px;
+    gap: 4px;
+    max-width: 112px;
   }
   .ny-lang-name {
-    max-width: 58px;
+    max-width: 50px;
   }
   .ny-headline {
     font-size: clamp(1.5rem, 8.2vw, 1.85rem);
@@ -1200,4 +1214,228 @@ html[dir="rtl"] .ny-headline { letter-spacing: 0.01em; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ==========================================================================
+   GRAPHICS QUALITY SETTINGS SELECTOR
+   ========================================================================== */
+.gfx-wrap {
+  position: relative;
+}
+
+.ny-gfx-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--gold-border);
+  background: linear-gradient(180deg, rgba(16, 24, 54, 0.9), rgba(8, 12, 28, 0.94));
+  color: var(--ivory-soft);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+
+.ny-gfx-btn:hover,
+.ny-gfx-btn.active {
+  border-color: var(--gold);
+  color: var(--gold-pale);
+  background: linear-gradient(180deg, rgba(44, 38, 28, 0.92), rgba(18, 22, 44, 0.95));
+}
+
+.ny-gfx-dot {
+  position: absolute;
+  top: 7px;
+  inset-inline-end: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 1px solid #080c1c;
+}
+
+.ny-gfx-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  inset-inline-end: 0;
+  width: min(300px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  border-radius: 16px;
+  border: 1px solid var(--gold-border-strong);
+  background: linear-gradient(180deg, rgba(11, 16, 38, 0.98), rgba(6, 9, 22, 0.99));
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.78);
+  overflow: hidden;
+  z-index: 95;
+}
+
+.ny-gfx-head {
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid rgba(241, 207, 122, 0.16);
+}
+
+.ny-gfx-title {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.ny-gfx-hint {
+  margin: 5px 0 0;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--ivory-muted);
+}
+
+.ny-gfx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+}
+
+.ny-gfx-option {
+  width: 100%;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 11px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ivory);
+  text-align: start;
+  touch-action: manipulation;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.ny-gfx-option:hover {
+  background: rgba(241, 207, 122, 0.08);
+}
+
+.ny-gfx-option.selected {
+  background: rgba(241, 207, 122, 0.16);
+  border-color: var(--gold-border-strong);
+}
+
+.ny-gfx-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(241, 207, 122, 0.1);
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+.ny-gfx-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ny-gfx-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ny-gfx-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ivory);
+}
+
+.ny-gfx-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-border-strong);
+  color: var(--gold-pale);
+  background: rgba(241, 207, 122, 0.14);
+}
+
+.ny-gfx-desc {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--ivory-muted);
+}
+
+.ny-gfx-check {
+  width: 18px;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  .ny-gfx-popover {
+    position: fixed;
+    top: calc(max(14px, calc(10px + env(safe-area-inset-top))) + 48px);
+    inset-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+    width: auto;
+  }
+}
+
+/* ==========================================================================
+   QUALITY MODE VISUAL TUNING (paired with real Canvas engine presets)
+   ========================================================================== */
+html[data-quality="low"] .night-sky-bg {
+  background: linear-gradient(180deg, #070d21 0%, #04060e 100%);
+}
+
+html[data-quality="low"] .ny-rocket-aura,
+html[data-quality="low"] .ny-pad-glow,
+html[data-quality="low"] .ny-tap-cue::after {
+  display: none;
+}
+
+html[data-quality="low"] .ny-flame-outer,
+html[data-quality="low"] .ny-flame-inner {
+  animation: none;
+}
+
+html[data-quality="low"] .ny-rocket-btn {
+  animation: none;
+  will-change: auto;
+}
+
+html[data-quality="low"] .wish-card,
+html[data-quality="low"] .ny-lang-card,
+html[data-quality="low"] .ny-lang-popover,
+html[data-quality="low"] .ny-gfx-popover,
+html[data-quality="low"] .ny-btn-primary {
+  box-shadow: none;
+}
+
+html[data-quality="balanced"] .wish-card {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.54);
+}
+
+html[data-quality="high"] .wish-card {
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.68), 0 0 42px rgba(241, 207, 122, 0.08);
+}
+
+html[data-quality="high"] .ny-rocket-aura {
+  background: radial-gradient(
+    circle,
+    rgba(255, 205, 92, 0.42) 0%,
+    rgba(255, 112, 42, 0.18) 40%,
+    rgba(255, 92, 36, 0) 72%
+  );
 }

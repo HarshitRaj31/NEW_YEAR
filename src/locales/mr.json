@@ -50,5 +50,17 @@
   "welcome": {
     "heading": "A New Year. A New Beginning.",
     "subtitle": "Choose Your Language"
+  },
+  "settings": {
+    "title": "Graphics Quality",
+    "ariaLabel": "Open graphics quality settings",
+    "suggested": "Suggested",
+    "lowHint": "Low Resolution is suggested for smoother performance on this device.",
+    "highTitle": "High Quality",
+    "highDesc": "Full resolution, richer bursts & glow effects",
+    "balancedTitle": "Balanced (Default)",
+    "balancedDesc": "Smooth fireworks with balanced effects",
+    "lowTitle": "Low Resolution",
+    "lowDesc": "0.5× resolution, lighter bursts & best speed"
   }
 }
